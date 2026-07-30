@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from proxmox_mcp.models.cloudinit import (
+    CloudInitConfig,
+    CloudInitConfigUpdate,
+    CloudInitDriveConfig,
+    SSHKeyModel,
+)
 from proxmox_mcp.models.lxc import (
     LxcCloneParams,
     LxcConfig,
@@ -47,6 +53,9 @@ from proxmox_mcp.models.vm import (
 
 __all__ = [
     "AuditEntry",
+    "CloudInitConfig",
+    "CloudInitConfigUpdate",
+    "CloudInitDriveConfig",
     "LxcCloneParams",
     "LxcConfig",
     "LxcCreateParams",
@@ -66,6 +75,7 @@ __all__ = [
     "OperationType",
     "PaginationParams",
     "PermissionLevel",
+    "SSHKeyModel",
     "SnapshotCreateParams",
     "VmCloneParams",
     "VmCloudInitConfig",

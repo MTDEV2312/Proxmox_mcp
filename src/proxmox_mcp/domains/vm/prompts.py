@@ -43,7 +43,21 @@ def vm_snapshot_workflow_prompt(node: str, vmid: int, action: str = "create") ->
     )
 
 
+def cloudinit_config_prompt(node: str, vmid: int, ciuser: str = "admin") -> str:
+    """Prompt template guiding Cloud-Init configuration and drive setup workflow."""
+    return (
+        f"Initiating Cloud-Init configuration workflow for VM ID {vmid} on node '{node}'.\n"
+        f"Target Administrative User: '{ciuser}'\n\n"
+        f"Workflow Steps:\n"
+        f"1. Retrieve current VM configuration (`get_vm_config`).\n"
+        f"2. Configure Cloud-Init user credentials, network interfaces, or SSH keys (`configure_cloudinit_vm`).\n"
+        f"3. Verify auto-binding of Cloud-Init drive (ide2).\n"
+        f"4. Regenerate Cloud-Init ISO image (`regenerate_cloudinit_vm`)."
+    )
+
+
 def register_vm_prompts(mcp: FastMCP) -> None:
     """Register VM domain interactive prompts with FastMCP server."""
     mcp.prompt("provision_vm")(provision_vm_prompt)
     mcp.prompt("vm_snapshot_workflow")(vm_snapshot_workflow_prompt)
+    mcp.prompt("cloudinit_config")(cloudinit_config_prompt)

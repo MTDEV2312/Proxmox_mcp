@@ -435,6 +435,20 @@ def register_vm_tools(
         )
 
     @mcp.tool(
+        name="get_cloudinit_config_vm",
+        description="Fetch Cloud-Init configuration settings of a virtual machine.",
+    )
+    async def get_cloudinit_config_vm(node: str, vmid: int) -> Any:
+        return await sec.execute_tool(
+            "get_cloudinit_config_vm",
+            PermissionLevel.READ_ONLY,
+            OperationType.READ,
+            vm_service.get_cloudinit_config,
+            node=node,
+            vmid=vmid,
+        )
+
+    @mcp.tool(
         name="configure_cloudinit_vm",
         description="Configure Cloud-Init settings for automated OS setup.",
     )

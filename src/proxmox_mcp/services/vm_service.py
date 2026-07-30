@@ -12,6 +12,12 @@ from proxmox_mcp.infrastructure.exceptions import (
     ConfirmationRequiredError,
     ProxmoxMcpError,
 )
+from proxmox_mcp.models.cloudinit import (
+    CloudInitConfig,
+    CloudInitConfigUpdate,
+    CloudInitDriveConfig,
+    SSHKeyModel,
+)
 from proxmox_mcp.models.shared import OperationResult
 from proxmox_mcp.models.vm import (
     VmCloneParams,
@@ -418,22 +424,74 @@ class VmService:
             data={"node": params.node, "vmid": params.vmid, "disk": params.disk, "response": res},
         )
 
-    async def configure_cloudinit(self, params: VmCloudInitConfig) -> OperationResult:
-        """Update Cloud-Init settings for a VM."""
+    async def configure_cloudinit(
+        self, params: CloudInitConfig, storage: str = "local-lvm"
+    ) -> OperationResult:
+        """Update Cloud-Init settings for a VM, auto-attaching drive if missing, and regenerating ISO."""
         if not params.node or not params.vmid:
             raise ProxmoxMcpError("node and vmid are required for configure_cloudinit")
         start_time = time.perf_counter()
+
+        # Check existing drive configuration for cloudinit media
+        raw_cfg = await self.client.get_vm_config(params.node, params.vmid)
+        has_cloudinit_drive = False
+        if isinstance(raw_cfg, dict):
+            for v in raw_cfg.values():
+                if isinstance(v, str) and "cloudinit" in v:
+                    has_cloudinit_drive = True
+                    break
+
+        if not has_cloudinit_drive:
+            logger.info(
+                "No Cloud-Init drive found for VM {}. Auto-attaching ide2 with storage '{}'",
+                params.vmid,
+                storage,
+            )
+            await self.client.update_vm_config(
+                params.node, params.vmid, ide2=f"{storage}:cloudinit"
+            )
+
         data = params.model_dump(exclude={"node", "vmid"}, exclude_none=True)
         res = await self.client.update_vm_config(params.node, params.vmid, **data)
+
+        # Trigger Cloud-Init ISO regeneration
+        await self.client.regenerate_cloudinit(params.node, params.vmid)
+
         duration = (time.perf_counter() - start_time) * 1000.0
         task_id = _extract_task_id(res)
         return OperationResult(
             success=True,
-            message=f"Cloud-Init parameters updated for VM {params.vmid} on node '{params.node}'.",
+            message=f"Cloud-Init parameters updated and ISO regenerated for VM {params.vmid} on node '{params.node}'.",
             task_id=task_id,
             duration_ms=duration,
             data={"node": params.node, "vmid": params.vmid, "response": res},
         )
+
+    async def get_cloudinit_config(self, node: str, vmid: int) -> CloudInitConfig:
+        """Fetch Cloud-Init configuration options for a VM."""
+        raw = await self.client.get_vm_config(node, vmid)
+        if isinstance(raw, dict):
+            ci_keys = {
+                "ciuser",
+                "cipassword",
+                "sshkeys",
+                "ipconfig0",
+                "ipconfig1",
+                "nameserver",
+                "searchdomain",
+                "cicustom",
+                "ciupgrade",
+                "citype",
+            }
+            ci_data = {k: v for k, v in raw.items() if k in ci_keys}
+            ci_data["node"] = node
+            ci_data["vmid"] = vmid
+            return CloudInitConfig.model_validate(ci_data)
+        raise ProxmoxMcpError(f"Invalid config response for VM {vmid}")
+
+    async def regenerate_cloudinit_drive(self, node: str, vmid: int) -> OperationResult:
+        """Regenerate Cloud-Init ISO image for a VM."""
+        return await self.regenerate_cloudinit(node, vmid)
 
     async def regenerate_cloudinit(self, node: str, vmid: int) -> OperationResult:
         """Regenerate Cloud-Init ISO image."""

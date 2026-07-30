@@ -42,7 +42,20 @@ def lxc_troubleshooting_prompt(node: str, vmid: int, issue: str = "container unr
     )
 
 
+def lxc_snapshot_workflow_prompt(node: str, vmid: int, action: str = "create") -> str:
+    """Prompt template guiding LXC container snapshot maintenance workflow."""
+    return (
+        f"Initiating LXC container snapshot workflow for Container ID {vmid} on node '{node}'.\n"
+        f"Requested Action: {action.upper()}\n\n"
+        f"Safety Check:\n"
+        f"- Ensure filesystem consistency before creating container snapshot.\n"
+        f"- Confirm parameter for destructive actions (rollback / delete).\n"
+        f"- Report resulting snapshot list or UPID."
+    )
+
+
 def register_lxc_prompts(mcp: FastMCP) -> None:
     """Register LXC domain interactive prompts with FastMCP server."""
     mcp.prompt("provision_container")(provision_container_prompt)
     mcp.prompt("lxc_troubleshooting")(lxc_troubleshooting_prompt)
+    mcp.prompt("lxc_snapshot_workflow")(lxc_snapshot_workflow_prompt)

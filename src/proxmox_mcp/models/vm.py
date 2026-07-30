@@ -46,23 +46,14 @@ class VmDiskConfig(BaseModel):
     backup: bool | None = Field(default=None, description="Include in backups")
 
 
-class VmCloudInitConfig(BaseModel):
-    """Configuration options for Cloud-Init automation."""
+from proxmox_mcp.models.cloudinit import (
+    CloudInitConfig,
+    CloudInitConfigUpdate,
+    CloudInitDriveConfig,
+    SSHKeyModel,
+)
 
-    node: str | None = Field(default=None, description="Target node name")
-    vmid: int | None = Field(default=None, ge=1, description="VM ID")
-    ciuser: str | None = Field(default=None, description="Default administrative user")
-    cipassword: str | None = Field(default=None, description="User account password")
-    sshkeys: str | None = Field(default=None, description="Public SSH keys (URL-encoded or string)")
-    ipconfig0: str | None = Field(default=None, description="Network interface 0 IP configuration")
-    ipconfig1: str | None = Field(default=None, description="Network interface 1 IP configuration")
-    nameserver: str | None = Field(default=None, description="DNS server addresses")
-    searchdomain: str | None = Field(default=None, description="DNS search domain")
-    cicustom: str | None = Field(default=None, description="Custom cloud-init file specifications")
-    ciupgrade: bool | None = Field(default=None, description="Upgrade packages on initial boot")
-    citype: str | None = Field(
-        default=None, description="Cloud-init format ('nocloud' or 'configdrive2')"
-    )
+VmCloudInitConfig = CloudInitConfig
 
 
 class VmCreateParams(BaseModel):
