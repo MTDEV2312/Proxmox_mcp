@@ -175,6 +175,12 @@ Toda Tool debe retornar `OperationResult` con `success`, `message`, `data` y opc
 3. **Usar `respx` para mockear httpx**, no mockear ProxmoxClient.
 4. **No usar fixtures de red** para tests unitarios.
 
+### Reglas de Git y Workflow
+
+1. **Usar `/safe-commit` al finalizar cada tarea o ciclo SDD**.
+2. **Escaneo de seguridad obligatorio**: Verificar que no se commiteen secrets, tokens, `.env` ni binarios/caches.
+3. **Commits locales y convencionales**: Usar formato Conventional Commits (`feat:`, `fix:`, `chore:`) sin Push directo ni atribución AI (`Co-Authored-By`).
+
 ---
 
 ## Flujo de Trabajo Recomendado para Agentes
