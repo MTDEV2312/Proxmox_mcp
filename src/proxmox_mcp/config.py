@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     proxmox_password: str = ""
     proxmox_token_name: str = ""
     proxmox_token_value: str = ""
+    proxmox_token_id: str = ""
+    proxmox_token_secret: str = ""
     proxmox_verify_ssl: bool = True
+    proxmox_timeout: float = 30.0
+    proxmox_max_retries: int = 3
     mcp_permission_level: str = "read_only"
+    mcp_audit_enabled: bool = True
     audit_log_file: str = "audit.log"

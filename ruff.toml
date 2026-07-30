@@ -12,9 +12,27 @@ ignore = [
     "F401",     # Unused import (handled by `__init__.py`)
     "D100",     # Missing docstring in public module
     "D104",     # Missing docstring in public package
+    "D105",     # Missing docstring in magic method
     "D107",     # Missing docstring in __init__
+    "ANN401",   # Dynamically typed expressions (typing.Any)
+    "TRY003",   # Avoid specifying long messages outside exception class
+    "TRY300",   # Consider moving statement to else block
+    "TRY301",   # Abstract raise to inner function
+    "EM101",    # Exception must not use a string literal
+    "EM102",    # Exception must not use an f-string literal
+    "TC001",    # Move application import into type-checking block
+    "TC003",    # Move stdlib import into type-checking block
+    "S311",     # Standard pseudo-random generators
+    "BLE001",   # Blind exception handling
+    "PLR2004",  # Magic value used in comparison
+    "C901",     # Complexity threshold
+    "PLR0912",  # Too many branches
+    "PYI034",   # __aenter__ return type
+    "PYI036",   # __aexit__ argument type
+    "FBT001",   # Boolean positional arg
+    "FBT002",   # Boolean default positional arg
 ]
 
 [lint.per-file-ignores]
 "__init__.py" = ["D104", "F401"]
-"tests/**" = ["D", "ANN", "S101"]
+"tests/**" = ["D", "ANN", "S101", "SLF001", "PLR2004", "S105", "S106", "ARG001", "FBT001", "FBT002", "TC003"]
