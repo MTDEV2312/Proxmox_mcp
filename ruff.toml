@@ -21,7 +21,9 @@ ignore = [
     "EM101",    # Exception must not use a string literal
     "EM102",    # Exception must not use an f-string literal
     "TC001",    # Move application import into type-checking block
+    "TC002",    # Move third-party import into type-checking block
     "TC003",    # Move stdlib import into type-checking block
+    "PLR0913",  # Too many arguments in function definition
     "S311",     # Standard pseudo-random generators
     "BLE001",   # Blind exception handling
     "PLR2004",  # Magic value used in comparison
@@ -31,8 +33,11 @@ ignore = [
     "PYI036",   # __aexit__ argument type
     "FBT001",   # Boolean positional arg
     "FBT002",   # Boolean default positional arg
+    "CPY001",   # Missing copyright notice
+    "PLR0917",  # Too many positional arguments
 ]
 
 [lint.per-file-ignores]
 "__init__.py" = ["D104", "F401"]
-"tests/**" = ["D", "ANN", "S101", "SLF001", "PLR2004", "S105", "S106", "ARG001", "FBT001", "FBT002", "TC003"]
+"tests/**" = ["D", "ANN", "S101", "SLF001", "PLR2004", "S105", "S106", "ARG001", "ARG005", "FBT001", "FBT002", "TC003"]
+

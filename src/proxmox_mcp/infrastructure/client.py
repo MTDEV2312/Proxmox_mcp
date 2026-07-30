@@ -239,3 +239,140 @@ class ProxmoxClient:
         if node:
             return await self._get(f"/nodes/{node}/storage")
         return await self._get("/storage")
+
+    # QEMU Virtual Machine Methods
+    async def create_vm(self, node: str, **params: Any) -> Any:
+        """Create a new QEMU virtual machine."""
+        clean_params = {k: v for k, v in params.items() if v is not None}
+        return await self._post(f"/nodes/{node}/qemu", **clean_params)
+
+    async def get_vm_status(self, node: str, vmid: int) -> Any:
+        """Fetch detailed runtime status of a QEMU VM."""
+        return await self._get(f"/nodes/{node}/qemu/{vmid}/status/current")
+
+    async def get_vm_config(self, node: str, vmid: int) -> Any:
+        """Fetch full configuration properties of a QEMU VM."""
+        return await self._get(f"/nodes/{node}/qemu/{vmid}/config")
+
+    async def update_vm_config(self, node: str, vmid: int, **params: Any) -> Any:
+        """Update configuration parameters of a QEMU VM."""
+        clean_params = {k: v for k, v in params.items() if v is not None}
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/config", **clean_params)
+
+    async def delete_vm(
+        self,
+        node: str,
+        vmid: int,
+        purge: bool = True,
+        destroy_unreferenced_disks: bool = True,
+    ) -> Any:
+        """Delete a QEMU VM and purge allocated resources."""
+        params: dict[str, Any] = {}
+        if purge:
+            params["purge"] = 1
+        if destroy_unreferenced_disks:
+            params["destroy-unreferenced-disks"] = 1
+        return await self._delete(f"/nodes/{node}/qemu/{vmid}", **params)
+
+    async def start_vm(self, node: str, vmid: int) -> Any:
+        """Start a QEMU VM."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/status/start")
+
+    async def stop_vm(self, node: str, vmid: int) -> Any:
+        """Stop a QEMU VM forcefully (power off)."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/status/stop")
+
+    async def shutdown_vm(self, node: str, vmid: int) -> Any:
+        """Gracefully shutdown a QEMU VM via ACPI."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/status/shutdown")
+
+    async def reboot_vm(self, node: str, vmid: int) -> Any:
+        """Reboot a QEMU VM."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/status/reboot")
+
+    async def pause_vm(self, node: str, vmid: int) -> Any:
+        """Pause execution of a running QEMU VM."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/status/suspend")
+
+    async def resume_vm(self, node: str, vmid: int) -> Any:
+        """Resume a paused QEMU VM."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/status/resume")
+
+    async def suspend_vm(self, node: str, vmid: int, todisk: bool = True) -> Any:
+        """Suspend a QEMU VM state to disk."""
+        data: dict[str, Any] = {}
+        if todisk:
+            data["todisk"] = 1
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/status/suspend", **data)
+
+    async def clone_vm(self, node: str, vmid: int, newid: int, **params: Any) -> Any:
+        """Clone a QEMU VM or template to a new VM ID."""
+        data: dict[str, Any] = {"newid": newid}
+        for k, v in params.items():
+            if v is not None:
+                if k == "full":
+                    data["full"] = 1 if v else 0
+                else:
+                    data[k] = v
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/clone", **data)
+
+    async def migrate_vm(self, node: str, vmid: int, target: str, **params: Any) -> Any:
+        """Migrate a QEMU VM to another cluster node."""
+        data: dict[str, Any] = {"target": target}
+        for k, v in params.items():
+            if v is not None:
+                if isinstance(v, bool):
+                    data[k] = 1 if v else 0
+                else:
+                    data[k] = v
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/migrate", **data)
+
+    async def template_vm(self, node: str, vmid: int) -> Any:
+        """Convert a QEMU VM to a template."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/template")
+
+    async def resize_vm_disk(self, node: str, vmid: int, disk: str, size: str) -> Any:
+        """Resize a virtual disk attached to a VM."""
+        return await self._put(f"/nodes/{node}/qemu/{vmid}/resize", disk=disk, size=size)
+
+    async def move_vm_disk(
+        self, node: str, vmid: int, disk: str, storage: str, delete: bool = True
+    ) -> Any:
+        """Move a VM virtual disk to a different storage pool."""
+        data: dict[str, Any] = {"disk": disk, "storage": storage}
+        if delete:
+            data["delete"] = 1
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/move_disk", **data)
+
+    async def list_vm_snapshots(self, node: str, vmid: int) -> Any:
+        """List snapshots for a QEMU VM."""
+        return await self._get(f"/nodes/{node}/qemu/{vmid}/snapshot")
+
+    async def create_vm_snapshot(
+        self,
+        node: str,
+        vmid: int,
+        snapname: str,
+        description: str | None = None,
+        vmstate: bool = False,
+    ) -> Any:
+        """Create a new snapshot for a QEMU VM."""
+        data: dict[str, Any] = {"snapname": snapname}
+        if description:
+            data["description"] = description
+        if vmstate:
+            data["vmstate"] = 1
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/snapshot", **data)
+
+    async def rollback_vm_snapshot(self, node: str, vmid: int, snapname: str) -> Any:
+        """Rollback a QEMU VM state to a specific snapshot."""
+        return await self._post(f"/nodes/{node}/qemu/{vmid}/snapshot/{snapname}/rollback")
+
+    async def delete_vm_snapshot(self, node: str, vmid: int, snapname: str) -> Any:
+        """Delete a snapshot of a QEMU VM."""
+        return await self._delete(f"/nodes/{node}/qemu/{vmid}/snapshot/{snapname}")
+
+    async def regenerate_cloudinit(self, node: str, vmid: int) -> Any:
+        """Regenerate the cloud-init disk image for a QEMU VM."""
+        return await self._put(f"/nodes/{node}/qemu/{vmid}/cloudinit")
+

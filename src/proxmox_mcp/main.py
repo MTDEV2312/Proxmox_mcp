@@ -5,8 +5,12 @@ from __future__ import annotations
 from fastmcp import FastMCP
 
 from proxmox_mcp.config import Settings
+from proxmox_mcp.domains.vm import register_vm_domain
 
 mcp = FastMCP("Proxmox VE Automation Server")
+
+# Register domain capabilities
+register_vm_domain(mcp)
 
 
 def main() -> None:
