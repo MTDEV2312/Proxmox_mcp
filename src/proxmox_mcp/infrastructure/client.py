@@ -376,3 +376,114 @@ class ProxmoxClient:
         """Regenerate the cloud-init disk image for a QEMU VM."""
         return await self._put(f"/nodes/{node}/qemu/{vmid}/cloudinit")
 
+    # LXC Container Methods
+    async def list_containers(self, node: str) -> Any:
+        """Fetch list of LXC containers on a specific node."""
+        return await self._get(f"/nodes/{node}/lxc")
+
+    async def get_container_status(self, node: str, vmid: int) -> Any:
+        """Fetch detailed runtime status of an LXC container."""
+        return await self._get(f"/nodes/{node}/lxc/{vmid}/status/current")
+
+    async def get_container_config(self, node: str, vmid: int) -> Any:
+        """Fetch full configuration properties of an LXC container."""
+        return await self._get(f"/nodes/{node}/lxc/{vmid}/config")
+
+    async def update_container_config(self, node: str, vmid: int, **params: Any) -> Any:
+        """Update configuration parameters of an LXC container."""
+        data: dict[str, Any] = {}
+        for k, v in params.items():
+            if v is not None:
+                if isinstance(v, bool):
+                    data[k] = 1 if v else 0
+                else:
+                    data[k] = v
+        return await self._put(f"/nodes/{node}/lxc/{vmid}/config", **data)
+
+    async def create_container(self, node: str, **params: Any) -> Any:
+        """Create a new LXC container."""
+        data: dict[str, Any] = {}
+        for k, v in params.items():
+            if v is not None:
+                if isinstance(v, bool):
+                    data[k] = 1 if v else 0
+                else:
+                    data[k] = v
+        return await self._post(f"/nodes/{node}/lxc", **data)
+
+    async def delete_container(
+        self,
+        node: str,
+        vmid: int,
+        destroy_unreferenced_disks: bool = True,
+    ) -> Any:
+        """Delete an LXC container."""
+        params: dict[str, Any] = {}
+        if destroy_unreferenced_disks:
+            params["destroy-unreferenced-disks"] = 1
+        return await self._delete(f"/nodes/{node}/lxc/{vmid}", **params)
+
+    async def start_container(self, node: str, vmid: int) -> Any:
+        """Start an LXC container."""
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/status/start")
+
+    async def stop_container(self, node: str, vmid: int) -> Any:
+        """Stop an LXC container forcefully."""
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/status/stop")
+
+    async def shutdown_container(self, node: str, vmid: int, timeout_sec: int | None = None) -> Any:
+        """Gracefully shutdown an LXC container."""
+        data: dict[str, Any] = {}
+        if timeout_sec is not None:
+            data["timeout"] = timeout_sec
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/status/shutdown", **data)
+
+    async def restart_container(self, node: str, vmid: int) -> Any:
+        """Reboot/restart an LXC container."""
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/status/reboot")
+
+    async def clone_container(self, node: str, vmid: int, newid: int, **params: Any) -> Any:
+        """Clone an LXC container or template to a new container ID."""
+        data: dict[str, Any] = {"newid": newid}
+        for k, v in params.items():
+            if v is not None:
+                if isinstance(v, bool):
+                    data[k] = 1 if v else 0
+                else:
+                    data[k] = v
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/clone", **data)
+
+    async def template_container(self, node: str, vmid: int) -> Any:
+        """Convert an LXC container to a template."""
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/template")
+
+    async def resize_container_disk(self, node: str, vmid: int, disk: str, size: str) -> Any:
+        """Resize a disk/volume attached to an LXC container."""
+        return await self._put(f"/nodes/{node}/lxc/{vmid}/resize", disk=disk, size=size)
+
+    async def list_container_snapshots(self, node: str, vmid: int) -> Any:
+        """List snapshots for an LXC container."""
+        return await self._get(f"/nodes/{node}/lxc/{vmid}/snapshot")
+
+    async def create_container_snapshot(
+        self,
+        node: str,
+        vmid: int,
+        snapname: str,
+        description: str | None = None,
+    ) -> Any:
+        """Create a new snapshot for an LXC container."""
+        data: dict[str, Any] = {"snapname": snapname}
+        if description:
+            data["description"] = description
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/snapshot", **data)
+
+    async def rollback_container_snapshot(self, node: str, vmid: int, snapname: str) -> Any:
+        """Rollback an LXC container state to a specific snapshot."""
+        return await self._post(f"/nodes/{node}/lxc/{vmid}/snapshot/{snapname}/rollback")
+
+    async def delete_container_snapshot(self, node: str, vmid: int, snapname: str) -> Any:
+        """Delete a snapshot of an LXC container."""
+        return await self._delete(f"/nodes/{node}/lxc/{vmid}/snapshot/{snapname}")
+
+

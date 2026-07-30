@@ -2,6 +2,22 @@
 
 from __future__ import annotations
 
+from proxmox_mcp.models.lxc import (
+    LxcCloneParams,
+    LxcConfig,
+    LxcCreateParams,
+    LxcFeaturesConfig,
+    LxcInfo,
+    LxcMountPoint,
+    LxcMountPointConfig,
+    LxcNetworkConfig,
+    LxcResizeParams,
+    LxcResourcesConfig,
+    LxcSnapshot,
+    LxcSnapshotInfo,
+    LxcSnapshotParams,
+    LxcStatus,
+)
 from proxmox_mcp.models.security import AuditEntry, OperationType, PermissionLevel
 from proxmox_mcp.models.shared import (
     NodeReference,
@@ -31,6 +47,20 @@ from proxmox_mcp.models.vm import (
 
 __all__ = [
     "AuditEntry",
+    "LxcCloneParams",
+    "LxcConfig",
+    "LxcCreateParams",
+    "LxcFeaturesConfig",
+    "LxcInfo",
+    "LxcMountPoint",
+    "LxcMountPointConfig",
+    "LxcNetworkConfig",
+    "LxcResizeParams",
+    "LxcResourcesConfig",
+    "LxcSnapshot",
+    "LxcSnapshotInfo",
+    "LxcSnapshotParams",
+    "LxcStatus",
     "NodeReference",
     "OperationResult",
     "OperationType",
@@ -55,3 +85,4 @@ __all__ = [
     "VmSnapshotParams",
     "VmStatus",
 ]
+
