@@ -1,0 +1,50 @@
+# OpenSpec Configuration — proxmox-mcp
+project:
+  name: proxmox-mcp
+  description: High-level MCP server for Proxmox VE homelab management via FastMCP
+  version: 0.1.0
+
+stack:
+  runtime: Python 3.12+
+  framework: FastMCP
+  http_client: httpx (async)
+  validation: Pydantic v2
+  package_manager: uv
+  linter: Ruff
+  type_checker: MyPy (strict mode)
+  test_runner: pytest
+  mock_library: respx
+  logging: Loguru
+  config: python-dotenv + pydantic-settings
+
+testing:
+  strict_tdd: true
+  test_runner: python -m pytest
+  linter: python -m ruff check
+  type_checker: python -m mypy
+  formatter: python -m ruff format
+  coverage: pytest-cov
+  test_layers:
+    unit:
+      path: tests/unit
+      target_coverage: 80%
+      mocking: pytest-mock (ProxmoxClient)
+    integration:
+      path: tests/integration
+      target_coverage: 18%
+      mocking: respx (HTTP mock)
+    e2e:
+      path: tests/e2e
+      target_coverage: 2%
+      environment: Optional real Proxmox VE node
+
+conventions:
+  architecture: Layered / Clean Architecture (Tool -> Domain Service -> ProxmoxClient -> API)
+  domain_driven: true
+  fail_fast: Explicit typed exceptions (no silent try/except)
+  security: Audit logger, operation confirmation, permission gating
+
+sdd:
+  version: "1.0"
+  mode: openspec
+  registry: .atl/skill-registry.md
