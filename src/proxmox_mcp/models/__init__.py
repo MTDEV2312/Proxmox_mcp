@@ -8,6 +8,11 @@ from proxmox_mcp.models.cloudinit import (
     CloudInitDriveConfig,
     SSHKeyModel,
 )
+from proxmox_mcp.models.cluster import (
+    ClusterHealthSummary,
+    ClusterResource,
+    ClusterStatus,
+)
 from proxmox_mcp.models.lxc import (
     LxcCloneParams,
     LxcConfig,
@@ -24,6 +29,7 @@ from proxmox_mcp.models.lxc import (
     LxcSnapshotParams,
     LxcStatus,
 )
+from proxmox_mcp.models.nodes import NodeInfo, NodeNetwork, NodeStatus
 from proxmox_mcp.models.security import AuditEntry, OperationType, PermissionLevel
 from proxmox_mcp.models.shared import (
     NodeReference,
@@ -31,6 +37,8 @@ from proxmox_mcp.models.shared import (
     PaginationParams,
     VmReference,
 )
+from proxmox_mcp.models.storage import StorageContent, StorageInfo
+from proxmox_mcp.models.tasks import TaskInfo, TaskLogEntry
 from proxmox_mcp.models.vm import (
     SnapshotCreateParams,
     VmCloneParams,
@@ -56,6 +64,9 @@ __all__ = [
     "CloudInitConfig",
     "CloudInitConfigUpdate",
     "CloudInitDriveConfig",
+    "ClusterHealthSummary",
+    "ClusterResource",
+    "ClusterStatus",
     "LxcCloneParams",
     "LxcConfig",
     "LxcCreateParams",
@@ -70,13 +81,20 @@ __all__ = [
     "LxcSnapshotInfo",
     "LxcSnapshotParams",
     "LxcStatus",
+    "NodeInfo",
+    "NodeNetwork",
     "NodeReference",
+    "NodeStatus",
     "OperationResult",
     "OperationType",
     "PaginationParams",
     "PermissionLevel",
     "SSHKeyModel",
     "SnapshotCreateParams",
+    "StorageContent",
+    "StorageInfo",
+    "TaskInfo",
+    "TaskLogEntry",
     "VmCloneParams",
     "VmCloudInitConfig",
     "VmConfig",
@@ -95,4 +113,3 @@ __all__ = [
     "VmSnapshotParams",
     "VmStatus",
 ]
-

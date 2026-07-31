@@ -486,4 +486,92 @@ class ProxmoxClient:
         """Delete a snapshot of an LXC container."""
         return await self._delete(f"/nodes/{node}/lxc/{vmid}/snapshot/{snapname}")
 
+    # Support Domains Endpoints: Cluster
+    async def get_cluster_resources(self, type_filter: str | None = None) -> Any:
+        """Fetch resources across the cluster."""
+        params: dict[str, Any] = {}
+        if type_filter:
+            params["type"] = type_filter
+        return await self._get("/cluster/resources", **params)
+
+    async def get_cluster_tasks(self, limit: int | None = None) -> Any:
+        """Fetch cluster-wide task history."""
+        params: dict[str, Any] = {}
+        if limit is not None:
+            params["limit"] = limit
+        return await self._get("/cluster/tasks", **params)
+
+    # Support Domains Endpoints: Nodes
+    async def list_nodes(self) -> Any:
+        """List all cluster nodes."""
+        return await self._get("/nodes")
+
+    async def get_node_status(self, node: str) -> Any:
+        """Fetch status and hardware utilization for a node."""
+        return await self._get(f"/nodes/{node}/status")
+
+    async def get_node_network(self, node: str) -> Any:
+        """Fetch network interface configuration for a node."""
+        return await self._get(f"/nodes/{node}/network")
+
+    async def get_node_storage(self, node: str) -> Any:
+        """Fetch storage pools available on a node."""
+        return await self._get(f"/nodes/{node}/storage")
+
+    # Support Domains Endpoints: Storage
+    async def list_storage(self, node: str | None = None) -> Any:
+        """List storage pools globally or on a specific node."""
+        if node:
+            return await self._get(f"/nodes/{node}/storage")
+        return await self._get("/storage")
+
+    async def get_storage_status(self, node: str, storage: str) -> Any:
+        """Fetch status for a specific storage pool on a node."""
+        return await self._get(f"/nodes/{node}/storage/{storage}/status")
+
+    async def get_storage_content(
+        self,
+        node: str,
+        storage: str,
+        content_type: str | None = None,
+    ) -> Any:
+        """Fetch content listing for a storage pool on a node."""
+        params: dict[str, Any] = {}
+        if content_type:
+            params["content"] = content_type
+        return await self._get(f"/nodes/{node}/storage/{storage}/content", **params)
+
+    # Support Domains Endpoints: Tasks
+    async def list_tasks(
+        self,
+        node: str | None = None,
+        limit: int | None = None,
+        user: str | None = None,
+    ) -> Any:
+        """List task log history globally or for a node."""
+        params: dict[str, Any] = {}
+        if limit is not None:
+            params["limit"] = limit
+        if user:
+            params["userfilter"] = user
+        if node:
+            return await self._get(f"/nodes/{node}/tasks", **params)
+        return await self._get("/cluster/tasks", **params)
+
+    async def get_task_status(self, node: str, upid: str) -> Any:
+        """Fetch status of an asynchronous task by UPID."""
+        return await self._get(f"/nodes/{node}/tasks/{upid}/status")
+
+    async def get_task_log(
+        self,
+        node: str,
+        upid: str,
+        start: int = 0,
+        limit: int = 50,
+    ) -> Any:
+        """Fetch log output lines of an asynchronous task by UPID."""
+        params = {"start": start, "limit": limit}
+        return await self._get(f"/nodes/{node}/tasks/{upid}/log", **params)
+
+
 

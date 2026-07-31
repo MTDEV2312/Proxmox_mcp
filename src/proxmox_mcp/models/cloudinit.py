@@ -15,6 +15,7 @@ class SSHKeyModel(BaseModel):
     @field_validator("key")
     @classmethod
     def validate_ssh_key(cls, v: str) -> str:
+        """Validate SSH public key format prefix."""
         v_str = v.strip()
         if not v_str:
             raise ValueError("SSH key cannot be empty")
@@ -64,6 +65,7 @@ class CloudInitConfig(BaseModel):
     @field_validator("ciuser")
     @classmethod
     def validate_ciuser(cls, v: str | None) -> str | None:
+        """Validate cloud-init administrative username."""
         if v is None:
             return v
         v_str = v.strip()
@@ -74,6 +76,7 @@ class CloudInitConfig(BaseModel):
     @field_validator("cipassword")
     @classmethod
     def validate_cipassword(cls, v: str | None) -> str | None:
+        """Validate cloud-init user password."""
         if v is None:
             return v
         if not v:
@@ -83,6 +86,7 @@ class CloudInitConfig(BaseModel):
     @field_validator("sshkeys")
     @classmethod
     def validate_sshkeys(cls, v: str | list[str] | None) -> str | None:
+        """Validate and format public SSH keys."""
         if v is None:
             return None
         if isinstance(v, list):
@@ -101,19 +105,21 @@ class CloudInitConfig(BaseModel):
     @field_validator("nameserver")
     @classmethod
     def validate_nameserver(cls, v: str | None) -> str | None:
+        """Validate DNS nameserver IP addresses."""
         if v is None:
             return v
         servers = [s.strip() for s in v.replace(",", " ").split() if s.strip()]
         for s in servers:
             try:
                 ipaddress.ip_address(s)
-            except ValueError:
-                raise ValueError(f"Invalid DNS nameserver IP address: {s}")
+            except ValueError as err:
+                raise ValueError(f"Invalid DNS nameserver IP address: {s}") from err
         return v
 
     @field_validator("ipconfig0", "ipconfig1")
     @classmethod
     def validate_ipconfig(cls, v: str | None) -> str | None:
+        """Validate IP configuration string."""
         if v is None:
             return v
         s = v.strip()
@@ -128,25 +134,24 @@ class CloudInitConfig(BaseModel):
             if ip_val != "dhcp":
                 try:
                     ipaddress.ip_network(ip_val, strict=False)
-                except ValueError:
-                    raise ValueError(f"Invalid IPv4/IPv6 CIDR in ipconfig: {ip_val}")
+                except ValueError as err:
+                    raise ValueError(f"Invalid IPv4/IPv6 CIDR in ipconfig: {ip_val}") from err
         elif "/" in s and not s.startswith("ip="):
             cidr_val = s.split(",")[0]
             try:
                 ipaddress.ip_network(cidr_val, strict=False)
-            except ValueError:
-                raise ValueError(f"Invalid IPv4/IPv6 CIDR: {cidr_val}")
+            except ValueError as err:
+                raise ValueError(f"Invalid IPv4/IPv6 CIDR: {cidr_val}") from err
 
         if "gw" in parts:
             gw_val = parts["gw"]
             try:
                 ipaddress.ip_address(gw_val)
-            except ValueError:
-                raise ValueError(f"Invalid gateway IP address in ipconfig: {gw_val}")
+            except ValueError as err:
+                raise ValueError(f"Invalid gateway IP address in ipconfig: {gw_val}") from err
         return v
 
 
 class CloudInitConfigUpdate(CloudInitConfig):
     """Partial update model for Cloud-Init settings."""
 
-    pass

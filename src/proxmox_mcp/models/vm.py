@@ -6,6 +6,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from proxmox_mcp.models.cloudinit import (
+    CloudInitConfig,
+    CloudInitConfigUpdate,
+    CloudInitDriveConfig,
+    SSHKeyModel,
+)
+
 
 class VmCpuConfig(BaseModel):
     """Configuration for VM CPU resources."""
@@ -45,13 +52,6 @@ class VmDiskConfig(BaseModel):
     ssd: bool | None = Field(default=None, description="Emulate SSD drive")
     backup: bool | None = Field(default=None, description="Include in backups")
 
-
-from proxmox_mcp.models.cloudinit import (
-    CloudInitConfig,
-    CloudInitConfigUpdate,
-    CloudInitDriveConfig,
-    SSHKeyModel,
-)
 
 VmCloudInitConfig = CloudInitConfig
 
