@@ -11,6 +11,7 @@ from proxmox_mcp.domains.nodes import register_node_domain
 from proxmox_mcp.domains.storage import register_storage_domain
 from proxmox_mcp.domains.tasks import register_task_domain
 from proxmox_mcp.domains.vm import register_vm_domain
+from proxmox_mcp.domains.workflows import register_workflow_domain
 
 mcp = FastMCP("Proxmox VE Automation Server")
 
@@ -21,6 +22,7 @@ register_cluster_domain(mcp)
 register_node_domain(mcp)
 register_storage_domain(mcp)
 register_task_domain(mcp)
+register_workflow_domain(mcp)
 
 
 def main() -> None:

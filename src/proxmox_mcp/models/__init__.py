@@ -58,12 +58,24 @@ from proxmox_mcp.models.vm import (
     VmSnapshotParams,
     VmStatus,
 )
+from proxmox_mcp.models.workflows import (
+    BackupFlowParams,
+    BulkOpParams,
+    ClusterCheckParams,
+    ProvisioningParams,
+    StepResult,
+    StepStatus,
+    WorkflowResult,
+)
 
 __all__ = [
     "AuditEntry",
+    "BackupFlowParams",
+    "BulkOpParams",
     "CloudInitConfig",
     "CloudInitConfigUpdate",
     "CloudInitDriveConfig",
+    "ClusterCheckParams",
     "ClusterHealthSummary",
     "ClusterResource",
     "ClusterStatus",
@@ -89,8 +101,11 @@ __all__ = [
     "OperationType",
     "PaginationParams",
     "PermissionLevel",
+    "ProvisioningParams",
     "SSHKeyModel",
     "SnapshotCreateParams",
+    "StepResult",
+    "StepStatus",
     "StorageContent",
     "StorageInfo",
     "TaskInfo",
@@ -112,4 +127,5 @@ __all__ = [
     "VmSnapshotInfo",
     "VmSnapshotParams",
     "VmStatus",
+    "WorkflowResult",
 ]
