@@ -1,268 +1,190 @@
 # 07 — Seguridad y Auditoría
 
-> **Propósito**: Documentar el sistema de permisos, confirmación de operaciones destructivas y auditoría del proyecto.
+> **Propósito**: Documentar el sistema de seguridad en capas, la política RBAC, la guía de autenticación por Token, las especificaciones de filtrado IP por CIDR y el sistema de auditoría del proyecto proxmox-mcp.
 
 ---
 
 ## Índice
 
 1. [Visión General](#1-visión-general)
-2. [Sistema de Permisos](#2-sistema-de-permisos)
-3. [Confirmación de Operaciones Destructivas](#3-confirmación-de-operaciones-destructivas)
-4. [Auditoría](#4-auditoría)
-5. [Matriz de Seguridad](#5-matriz-de-seguridad)
-6. [Buenas Prácticas](#6-buenas-prácticas)
-7. [Documentos Relacionados](#7-documentos-relacionados)
+2. [Guía de Autenticación por API Token](#2-guía-de-autenticación-por-api-token)
+3. [Especificación de Filtrado IP / Lista Blanca CIDR](#3-especificación-de-filtrado-ip--lista-blanca-cidr)
+4. [Sistema de Permisos (RBAC)](#4-sistema-de-permisos-rbac)
+5. [Confirmación de Operaciones Destructivas](#5-confirmación-de-operaciones-destructivas)
+6. [Saneamiento de Datos y Auditoría Estructurada](#6-saneamiento-de-datos-y-auditoría-estructurada)
+7. [Matriz Completa de Seguridad por Tool](#7-matriz-completa-de-seguridad-por-tool)
+8. [Buenas Prácticas de Operación](#8-buenas-prácticas-de-operación)
+9. [Documentos Relacionados](#9-documentos-relacionados)
 
 ---
 
 ## 1. Visión General
 
-El proyecto implementa seguridad en cinco capas integradas:
+El proyecto `proxmox-mcp` implementa un modelo de seguridad defensiva en 5 capas:
 
-1. **Permisos**: Cada Tool requiere un nivel mínimo de permiso (READ_ONLY, OPERATOR, ADMIN).
-2. **Filtrado CIDR / IP Whitelist**: Validación de direcciones IP de cliente contra subredes autorizadas (`ipaddress`).
-3. **Ofuscación Recursiva**: Enmascaramiento recursivo (`scrub_payload`) de campos sensibles (`password`, `token`, `secret`, `ticket`, `api_key`).
-4. **Confirmación**: Las operaciones destructivas requieren un parámetro `confirm=true` explícito.
-5. **Auditoría**: Toda operación se registra automáticamente con timestamp, parámetros saneados y resultado.
-
-Estas capas son independientes pero complementarias: un cliente en `10.0.0.5` fuera de la lista CIDR recibe un `IpAccessDeniedError`, mientras que un usuario verificado en `192.168.1.42` ejecutando `delete_vm` requiere tanto nivel ADMIN como `confirm=true`.
-
+```
+[ Solicitud MCP de Cliente ]
+            │
+            ▼
+ 1. Filtrado IP CIDR ─────────► ¿IP en MCP_ALLOWED_CLIENT_IPS? ──► No ──► IpAccessDeniedError
+            │ Sí
+            ▼
+ 2. Nivel de Permiso RBAC ────► ¿Nivel >= Permiso de Tool? ─────► No ──► PermissionDeniedError
+            │ Sí
+            ▼
+ 3. Escudo Destructivo ──────► ¿Tool destructiva y confirm? ────► No ──► ConfirmationRequiredError
+            │ Sí
+            ▼
+ 4. Ejecución & Saneamiento ──► Enmascara secretos (scrub_payload)
+            │
+            ▼
+ 5. Auditoría JSON Structured ─► Escribe AuditEntry en audit.log
+```
 
 ---
 
-## 2. Sistema de Permisos
+## 2. Guía de Autenticación por API Token
 
-### Niveles
+Aunque el servidor soporta autenticación tradicional por usuario/contraseña (tickets PVE), el método recomendado para producción es **API Tokens**.
 
-| Nivel | Valor | Tools incluidas | Ejemplo |
-|---|---|---|---|
-| **READ_ONLY** | `read_only` | Solo lectura | `list_vms`, `cluster_health`, `vm_status` |
-| **OPERATOR** | `operator` | Lectura + escritura no destructiva | `create_vm`, `start_vm`, `clone_vm`, `create_snapshot` |
-| **ADMIN** | `admin` | Todo, incluyendo operaciones destructivas | `delete_vm`, `migrate_vm`, `purge` |
+### Ventajas de los API Tokens
+- No exponen la contraseña principal de Proxmox VE.
+- Permiten otorgar privilegios separados de la cuenta de usuario principal.
+- Pueden ser revocados individualmente sin afectar al usuario.
 
-### Implementación
-
-El sistema de permisos se implementa mediante el mecanismo de **authorization scopes** de FastMCP:
-
-```
-@mcp.tool(auth=require_scopes("operator"))
-def start_vm(...) ...
-```
-
-### Mapa Tool → Permiso
-
-#### READ_ONLY
-- `list_vms`, `vm_status`, `vm_config`
-- `list_containers`, `container_status`, `container_config`
-- `list_nodes`, `node_status`
-- `cluster_health`, `cluster_resources`
-- `list_storage`, `storage_content`, `storage_status`
-- `recent_tasks`, `task_status`
-- `list_snapshots_vm`, `list_snapshots_lxc`
-- `list_mount_points`
-
-#### OPERATOR
-- `create_vm`, `clone_vm`, `start_vm`, `pause_vm`, `resume_vm`, `suspend_vm`
-- `template_vm`, `rename_vm`
-- `update_cpu_vm`, `update_memory_vm`
-- `resize_vm`, `add_disk_vm`, `move_disk_vm`
-- `configure_cloudinit_vm`, `regenerate_cloudinit_vm`
-- `update_network_vm`
-- `create_snapshot_vm`
-- `set_vm_option`
-- `create_container`, `clone_container`, `start_container`
-- `update_hostname_lxc`, `update_dns_lxc`
-- `set_container_password`, `inject_ssh_key_lxc`
-- `resize_rootfs_lxc`, `update_memory_lxc`, `update_cpu_lxc`
-- `add_bind_mount`, `enable_nesting_lxc`, `enable_keyctl_lxc`
-- `create_snapshot_lxc`
-- `template_container`, `set_container_option`
-
-#### ADMIN (+ confirmación)
-- `delete_vm`, `migrate_vm`, `remove_disk_vm`
-- `rollback_snapshot_vm`, `delete_snapshot_vm`
-- `delete_container`, `remove_bind_mount`
-- `rollback_snapshot_lxc`, `delete_snapshot_lxc`
-
-#### OPERATOR (+ confirmación)
-- `stop_vm`, `shutdown_vm`, `reboot_vm`
-- `stop_container`, `restart_container`, `shutdown_container`
-
-### Configuración del Nivel por Defecto
-
-El nivel de permiso por defecto se configura via variable de entorno:
-
-```
-MCP_PERMISSION_LEVEL=read_only  # Default: solo lectura
-```
-
-Esto permite que el servidor arranque en modo seguro y el usuario lo configure según su necesidad.
+### Configuración en Proxmox VE
+1. En Proxmox VE Datacenter → **Permissions** → **API Tokens**:
+   - Usuario: `mcp-automation@pam` (o `root@pam`).
+   - Token ID: `mcp_token`.
+   - Privilege Separation: Marcar opcionalmente para restringir privilegios.
+2. Copiar el valor del Secret generado (e.g. `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`).
+3. Configurar en `.env`:
+   ```ini
+   PROXMOX_TOKEN_ID=mcp-automation@pam!mcp_token
+   PROXMOX_TOKEN_SECRET=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+   ```
 
 ---
 
-## 3. Confirmación de Operaciones Destructivas
+## 3. Especificación de Filtrado IP / Lista Blanca CIDR
 
-### Lista de Operaciones que Requieren Confirmación
+### Mecanismo
+El motor `SecurityPolicyEngine` evalúa la dirección IP de origen de la conexión MCP utilizando la librería nativa `ipaddress` de Python.
 
-| Operación | Dominio | Riesgo |
+### Variables de Configuración
+```ini
+MCP_ALLOWED_CLIENT_IPS=127.0.0.1/32,192.168.1.0/24
+```
+
+- Si `MCP_ALLOWED_CLIENT_IPS` está vacío (`""`), se permite el acceso desde cualquier IP (modo por defecto en entornos de desarrollo).
+- Si contiene subredes CIDR válidas, cualquier conexión proveniente de una IP que no pertenezca a los rangos autorizados lanzará inmediatamente `IpAccessDeniedError`.
+
+---
+
+## 4. Sistema de Permisos (RBAC)
+
+### Niveles de Permisos
+
+| Nivel | Nombre | Descripción |
 |---|---|---|
-| `stop_vm` | VM | Hard stop (pérdida de datos en buffers) |
-| `shutdown_vm` | VM | Apagado graceful (potencial pérdida si falla) |
-| `reboot_vm` | VM | Reinicio |
-| `delete_vm` | VM | Eliminación permanente |
-| `remove_disk_vm` | VM | Pérdida de datos del disco |
-| `rollback_snapshot_vm` | VM | Pérdida de cambios desde el snapshot |
-| `delete_snapshot_vm` | VM | Eliminación de snapshot |
-| `migrate_vm` | VM | Migración a otro nodo |
-| `stop_container` | LXC | Detención del contenedor |
-| `shutdown_container` | LXC | Apagado del contenedor |
-| `restart_container` | LXC | Reinicio |
-| `delete_container` | LXC | Eliminación permanente |
-| `remove_bind_mount` | LXC | Desmontaje |
-| `rollback_snapshot_lxc` | LXC | Pérdida de cambios |
-| `delete_snapshot_lxc` | LXC | Eliminación de snapshot |
+| **READ_ONLY** | `read_only` | Solo lectura de estado, métricas y recursos |
+| **OPERATOR** | `operator` | Operaciones de lectura y escritura no destructiva (start, create, clone, update) |
+| **ADMIN** | `admin` | Acceso completo incluyendo eliminación permanentemente de recursos |
 
-### Comportamiento
-
-Cuando una tool destructiva es invocada sin `confirm=true`:
-
-```
-ToolError: "Operation 'delete_vm' is destructive. Add confirm=true to proceed."
+### Configuración Global
+El permiso base del servidor se ajusta mediante:
+```ini
+MCP_PERMISSION_LEVEL=operator
 ```
 
-El LLM recibe este error y debe preguntar al usuario si desea proceder, o el usuario debe incluir `confirm=true` explícitamente.
-
-### Implementación Conceptual
-
-La verificación se realiza en el service o en la tool antes de ejecutar la operación:
-
-```
-function require_confirmation(tool_name, params):
-    if tool_name in DESTRUCTIVE_OPS and not params.get("confirm"):
-        raise ConfirmationRequiredError("...")
-```
+Si el servidor se ejecuta en `MCP_PERMISSION_LEVEL=read_only`, cualquier invocación a una tool que requiera `OPERATOR` o `ADMIN` será rechazada inmediatamente.
 
 ---
 
-## 4. Auditoría
+## 5. Confirmación de Operaciones Destructivas
 
-### Formato de Entrada
+### Regla de Confirmación Explicita
+Toda tool clasificada como `DESTRUCTIVE` requiere el parámetro boolean `confirm=true`.
 
-Cada operación genera un `AuditEntry` con la siguiente estructura:
-
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `timestamp` | datetime | Momento exacto de la operación |
-| `tool_name` | str | Nombre de la tool invocada |
-| `permission_level` | PermissionLevel | Nivel de permiso efectivo |
-| `operation_type` | OperationType | READ / WRITE / DESTRUCTIVE |
-| `parameters` | dict | Parámetros de la llamada (sin secrets) |
-| `user_context` | str \| None | Identificación del usuario/cliente |
-| `success` | bool | Si la operación fue exitosa |
-| `error` | str \| None | Mensaje de error si falló |
-| `duration_ms` | float \| None | Duración en milisegundos |
-| `task_id` | str \| None | UPID de Proxmox si aplica |
-
-### Ejemplo
-
+Si `confirm` es `False` u se omite, la tool responde con un error descriptivo:
 ```json
 {
-  "timestamp": "2026-07-27T15:30:00.000Z",
-  "tool_name": "stop_vm",
-  "permission_level": "operator",
-  "operation_type": "destructive",
-  "parameters": {"node": "pve1", "vmid": 100, "confirm": true},
-  "success": true,
-  "error": null,
-  "duration_ms": 450.2,
-  "task_id": "UPID:pve1:0003ABCD::qmstop:100:root@pam:"
+  "error": "ConfirmationRequiredError",
+  "message": "Operation 'delete_vm' is destructive and requires explicit confirm=true parameter."
 }
 ```
 
-### Integración
-
-La auditoría se integra mediante un middleware de FastMCP que intercepta todas las llamadas a tools:
-
-1. **Antes de ejecutar**: Registra el inicio de la operación.
-2. **Después de ejecutar**: Registra el resultado (éxito o error) con duración.
-3. **En caso de excepción**: Registra el error antes de propagarlo.
-
-### Backend de Almacenamiento
-
-| Backend | Formato | Uso |
-|---|---|---|
-| Archivo JSON | JSON por línea | Homelab/producción |
-| stdout | JSON | Desarrollo |
-| Extensible | — | Futuro: base de datos |
+### Herramientas que Requieren Confirmación
+- **VM**: `delete_vm`, `stop_vm`, `shutdown_vm`, `reboot_vm`, `remove_disk_vm`, `rollback_snapshot_vm`, `delete_snapshot_vm`, `migrate_vm`.
+- **LXC**: `delete_container`, `stop_container`, `shutdown_container`, `restart_container`, `remove_bind_mount`, `rollback_snapshot_lxc`, `delete_snapshot_lxc`.
+- **Workflows**: `run_bulk_operation` (cuando la acción es `stop`).
 
 ---
 
-## 5. Matriz de Seguridad
+## 6. Saneamiento de Datos y Auditoría Estructurada
 
-| Tool | Permiso | Confirmación | OperationType |
-|---|---|---|---|
-| `list_vms` | READ_ONLY | No | READ |
-| `vm_status` | READ_ONLY | No | READ |
-| `vm_config` | READ_ONLY | No | READ |
-| `create_vm` | OPERATOR | No | WRITE |
-| `clone_vm` | OPERATOR | No | WRITE |
-| `delete_vm` | ADMIN | Sí | DESTRUCTIVE |
-| `start_vm` | OPERATOR | No | WRITE |
-| `stop_vm` | OPERATOR | Sí | DESTRUCTIVE |
-| `shutdown_vm` | OPERATOR | Sí | DESTRUCTIVE |
-| `reboot_vm` | OPERATOR | Sí | DESTRUCTIVE |
-| `pause_vm` | OPERATOR | No | WRITE |
-| `resume_vm` | OPERATOR | No | WRITE |
-| `migrate_vm` | ADMIN | Sí | DESTRUCTIVE |
-| `template_vm` | OPERATOR | No | WRITE |
-| `resize_vm` | OPERATOR | No | WRITE |
-| `add_disk_vm` | OPERATOR | No | WRITE |
-| `remove_disk_vm` | ADMIN | Sí | DESTRUCTIVE |
-| `create_snapshot_vm` | OPERATOR | No | WRITE |
-| `rollback_snapshot_vm` | ADMIN | Sí | DESTRUCTIVE |
-| `list_containers` | READ_ONLY | No | READ |
-| `create_container` | OPERATOR | No | WRITE |
-| `delete_container` | ADMIN | Sí | DESTRUCTIVE |
-| `start_container` | OPERATOR | No | WRITE |
-| `stop_container` | OPERATOR | Sí | DESTRUCTIVE |
-| `add_bind_mount` | OPERATOR | No | WRITE |
-| `enable_nesting_lxc` | OPERATOR | No | WRITE |
-| `cluster_health` | READ_ONLY | No | READ |
-| `list_nodes` | READ_ONLY | No | READ |
-| `list_storage` | READ_ONLY | No | READ |
-| `recent_tasks` | READ_ONLY | No | READ |
-| `check_client_ip` | READ_ONLY | No | READ |
-| `audit_security_rules` | READ_ONLY | No | READ |
-| `get_security_summary` | READ_ONLY | No | READ |
+### Saneamiento Recursivo de Payloads (`scrub_payload`)
+Antes de escribir cualquier entrada en los registros de auditoría o loggers, las estructuras de parámetros son procesadas recursivamente. Cualquier clave que contenga:
+`password`, `token`, `secret`, `ticket`, `api_key`
+es automáticamente enmascarada con el valor `'***SCRUBBED***'`.
 
+### Estructura del Registro de Auditoría (`AuditEntry`)
+
+```json
+{
+  "timestamp": "2026-07-30T23:00:00.123456Z",
+  "tool_name": "configure_cloudinit_vm",
+  "permission_level": "operator",
+  "operation_type": "write",
+  "parameters": {
+    "node": "pve1",
+    "vmid": 100,
+    "ciuser": "admin",
+    "cipassword": "***SCRUBBED***"
+  },
+  "client_ip": "192.168.1.50",
+  "success": true,
+  "error": null,
+  "duration_ms": 142.5,
+  "task_id": "UPID:pve1:00001A2B:00000000:66A9B000:qmconfig:100:root@pam:"
+}
+```
 
 ---
 
-## 6. Buenas Prácticas
+## 7. Matriz Completa de Seguridad por Tool
 
-### Para Desarrolladores
-
-1. **Toda nueva tool** debe tener un `PermissionLevel` asignado explícitamente.
-2. **Si la tool modifica estado**, es WRITE (OPERATOR) como mínimo.
-3. **Si la tool puede causar pérdida de datos**, requiere confirmación.
-4. **Si la tool elimina recursos**, es DESTRUCTIVE + ADMIN.
-5. **Nunca loguear secrets** en los parámetros de auditoría (contraseñas, tokens).
-
-### Para Usuarios
-
-1. Configurar `MCP_PERMISSION_LEVEL=read_only` para exploración segura.
-2. Usar API tokens con permisos mínimos necesarios en Proxmox.
-3. Revisar periódicamente el archivo de auditoría para detectar anomalías.
-4. No compartir tokens de API entre diferentes sistemas.
+| Dominio | Tool | Permiso | Confirmación | OperationType |
+|---|---|---|---|---|
+| **VM** | `list_vms`, `vm_status`, `vm_config`, `list_snapshots_vm` | READ_ONLY | No | READ |
+| **VM** | `create_vm`, `clone_vm`, `start_vm`, `pause_vm`, `resume_vm`, `suspend_vm`, `template_vm`, `update_cpu_vm`, `update_memory_vm`, `resize_vm`, `add_disk_vm`, `move_disk_vm`, `update_network_vm`, `configure_cloudinit_vm`, `regenerate_cloudinit_vm`, `create_snapshot_vm` | OPERATOR | No | WRITE |
+| **VM** | `stop_vm`, `shutdown_vm`, `reboot_vm` | OPERATOR | **Sí** | DESTRUCTIVE |
+| **VM** | `delete_vm`, `remove_disk_vm`, `rollback_snapshot_vm`, `delete_snapshot_vm`, `migrate_vm` | ADMIN | **Sí** | DESTRUCTIVE |
+| **LXC** | `list_containers`, `container_status`, `container_config`, `list_mount_points`, `list_snapshots_lxc` | READ_ONLY | No | READ |
+| **LXC** | `create_container`, `clone_container`, `start_container`, `template_container`, `update_hostname_lxc`, `update_dns_lxc`, `set_container_password`, `inject_ssh_key_lxc`, `resize_rootfs_lxc`, `update_memory_lxc`, `update_cpu_lxc`, `add_bind_mount`, `enable_nesting_lxc`, `enable_keyctl_lxc`, `enable_fuse_lxc`, `create_snapshot_lxc` | OPERATOR | No | WRITE |
+| **LXC** | `stop_container`, `shutdown_container`, `restart_container` | OPERATOR | **Sí** | DESTRUCTIVE |
+| **LXC** | `delete_container`, `remove_bind_mount`, `rollback_snapshot_lxc`, `delete_snapshot_lxc` | ADMIN | **Sí** | DESTRUCTIVE |
+| **Support** | `cluster_health`, `cluster_resources`, `list_nodes`, `node_status`, `list_storage`, `storage_content`, `storage_status`, `recent_tasks`, `task_status` | READ_ONLY | No | READ |
+| **Workflows** | `run_provisioning_workflow`, `run_backup_flow` | OPERATOR | No | WRITE |
+| **Workflows** | `run_bulk_operation` (stop) | OPERATOR | **Sí** | DESTRUCTIVE |
+| **Workflows** | `run_cluster_check` | READ_ONLY | No | READ |
+| **Security** | `check_client_ip`, `audit_security_rules`, `get_security_summary` | READ_ONLY | No | READ |
 
 ---
 
-## 7. Documentos Relacionados
+## 8. Buenas Prácticas de Operación
+
+1. **Principio de Menor Privilegio**: Asignar API Tokens en Proxmox VE con el rol mínimo necesario (e.g. `PVEVMAdmin` o un rol personalizado de solo lectura).
+2. **Restricción de Red**: Definir `MCP_ALLOWED_CLIENT_IPS` con las subredes exactas de las estaciones de trabajo autorizadas.
+3. **Auditoría Persistente**: Mantener `MCP_AUDIT_ENABLED=true` y revisar periódicamente `audit.log` usando herramientas SIEM o scripts de inspección.
+4. **Verificación Certificada**: Activar `PROXMOX_VERIFY_SSL=true` en producción importando el certificado CA del cluster.
+
+---
+
+## 9. Documentos Relacionados
 
 | Documento | Descripción |
 |---|---|
-| [`01-architecture.md`](01-architecture.md) | Arquitectura general |
-| [`03-models.md`](03-models.md) | Modelos de seguridad (PermissionLevel, AuditEntry) |
-| [`08-mcp-components.md`](08-mcp-components.md) | Catálogo de Tools con permisos |
-| [`02-proxmox-client.md`](02-proxmox-client.md) | Manejo de errores HTTP |
+| [`01-architecture.md`](01-architecture.md) | Arquitectura y excepciones |
+| [`03-models.md`](03-models.md) | Modelos Pydantic de seguridad |
+| [`08-mcp-components.md`](08-mcp-components.md) | Catálogo de herramientas FastMCP |

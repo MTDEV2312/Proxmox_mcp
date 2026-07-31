@@ -202,7 +202,8 @@ proxmox-mcp/
 | `infrastructure/client.py` | Comunicación HTTP con Proxmox. Autenticación, retries, timeouts, logging. **Nunca se usa desde Tools.** | `config.py`, `auth.py`, `exceptions.py` |
 | `infrastructure/auth.py` | Gestión de API tokens. Headers de autenticación. | `config.py` |
 | `infrastructure/audit.py` | Registro estructurado de operaciones. Backends: archivo JSON, stdout. | `models/security.py` |
-| `infrastructure/middleware.py` | Middleware FastMCP (audit logging, error handling). | `audit.py` |
+| `infrastructure/security_policy.py` | Engine de política de seguridad, validación de CIDR e IP whitelist, enmascaramiento de datos sensible. | `config.py`, `exceptions.py` |
+| `infrastructure/middleware.py` | Middleware FastMCP (auditoría, control RBAC, verificación de confirmación y captura de errores). | `security_policy.py`, `audit.py` |
 | `models/` | Modelos Pydantic v2 para input/output. Shared models. | pydantic |
 | `services/` | Lógica de negocio. Validaciones pre-operación. Orquestación de llamadas al client. | `client.py`, `models/` |
 | `domains/*/tools.py` | Definición de Tools MCP. Solo orquestan → llaman al service. | `services/` |
@@ -239,20 +240,22 @@ LLM → FastMCP → list_vms(node="pve1")
               FastMCP serializa y envía al LLM
 ```
 
-### Llamada a una Tool de Escritura (con auditoría)
+### Llamada a una Tool de Escritura (con auditoría y seguridad)
 
 ```
 LLM → FastMCP → shutdown_vm(node="pve1", vmid=100, confirm=true)
                      │
-                ┌────┴────┐
-                │ Middleware: audit log start │
-                └────┬────┘
+                 ┌───┴───┐
+                 │ SecurityMiddleware: verifica IP cliente (CIDR whitelist) │
+                 └───┬───┘
                      ▼
-              require_confirmation("shutdown_vm", params) ✓
-                     │
+                 ┌───┴───┐
+                 │ SecurityMiddleware: verifica permiso RBAC (OPERATOR)      │
+                 └───┬───┘
                      ▼
-              require_permission("operator") ✓
-                     │
+                 ┌───┴───┐
+                 │ SecurityMiddleware: exige confirm=true en destructivas   │
+                 └───┬───┘
                      ▼
               VmService.shutdown(node, vmid)
                      │
@@ -265,9 +268,9 @@ LLM → FastMCP → shutdown_vm(node="pve1", vmid=100, confirm=true)
                      ▼
               Retorna OperationResult{task_id: "UPID:..."}
                      │
-                ┌────┴────┐
-                │ Middleware: audit log end (success/duration) │
-                └─────────┘
+                 ┌───┴───┐
+                 │ AuditLogger: registra AuditEntry saneado (scrub_payload) │
+                 └───────┘
 ```
 
 ---
@@ -278,13 +281,13 @@ LLM → FastMCP → shutdown_vm(node="pve1", vmid=100, confirm=true)
 main.py
   ├── config.py
   ├── infrastructure/
-  │     ├── client.py       ← auth.py, exceptions.py
-  │     ├── auth.py         ← config.py
-  │     ├── audit.py        ← models/security.py
-  │     └── middleware.py    ← audit.py
-  ├── models/               ← pydantic (sin dependencias internas)
+  │     ├── client.py          ← auth.py, exceptions.py
+  │     ├── auth.py            ← config.py
+  │     ├── audit.py           ← models/security.py
+  │     ├── security_policy.py ← config.py, exceptions.py
+  │     └── middleware.py       ← security_policy.py, audit.py
+  ├── models/                  ← pydantic (sin dependencias internas)
   ├── services/
-  │     ├── vm_service.py   ← client.py, models/vm.py
   │     ├── lxc_service.py  ← client.py, models/lxc.py
   │     ├── cluster_service.py ← client.py, models/cluster.py
   │     ├── nodes_service.py   ← client.py, models/nodes.py

@@ -32,16 +32,16 @@
 
 ### Hitos Clave
 
-| Hito | Fase | Descripción |
-|---|---|---|
-| M0 | 0 | Servidor MCP arranca, se conecta a Proxmox |
-| M1 | 1 | Se puede crear y gestionar VMs |
-| M2 | 2 | Se puede crear y gestionar contenedores |
-| M3 | 3 | Cloud-init y snapshots funcionales |
-| M4 | 4 | Cluster, nodes, storage, tasks disponibles |
-| M5 | 5 | Workflows de provisioning completos |
-| M6 | 6 | Migración, backup, templates avanzados |
-| M7 | 7 | Documentación y polaco final |
+| Hito | Fase | Descripción | Estado |
+|---|---|---|---|
+| M0 | 0 | Servidor MCP arranca, se conecta a Proxmox | **Completado** (100%) |
+| M1 | 1 | Se puede crear y gestionar VMs | **Completado** (100%) |
+| M2 | 2 | Se puede crear y gestionar contenedores | **Completado** (100%) |
+| M3 | 3 | Cloud-init y snapshots funcionales | **Completado** (100%) |
+| M4 | 4 | Cluster, nodes, storage, tasks disponibles | **Completado** (100%) |
+| M5 | 5 | Workflows de provisioning completos | **Completado** (100%) |
+| M6 | 6 | Migración, backup, templates avanzados y Hardening de Seguridad | **Completado** (100%) |
+| M7 | 7 | Documentación y polaco final (Release v1.0.0) | **Completado** (100%) |
 
 ---
 
@@ -231,14 +231,14 @@
 
 ### Tareas
 
-| # | Tarea | Dependencias | Esfuerzo |
-|---|---|---|---|
-| 7.1 | Documentación técnica completa | Todas | Mediano |
-| 7.2 | Ejemplos de uso | Todas | Pequeño |
-| 7.3 | Performance audit | Todas | Mediano |
-| 7.4 | Security audit | Todas | Mediano |
-| 7.5 | README.md final | — | Pequeño |
-| 7.6 | Release v1.0.0 | Todas | Pequeño |
+| # | Tarea | Dependencias | Esfuerzo | Estado |
+|---|---|---|---|---|
+| 7.1 | Documentación técnica completa | Todas | Mediano | **Completado** |
+| 7.2 | Ejemplos de uso (Claude Desktop, Cursor, Gemini CLI) | Todas | Pequeño | **Completado** |
+| 7.3 | Performance audit & optimizaciones | Todas | Mediano | **Completado** |
+| 7.4 | Security audit & saneamiento | Todas | Mediano | **Completado** |
+| 7.5 | README.md final | — | Pequeño | **Completado** |
+| 7.6 | Release v1.0.0 | Todas | Pequeño | **Completado** |
 
 ---
 

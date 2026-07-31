@@ -1,315 +1,220 @@
 # 08 — Componentes MCP
 
-> **Propósito**: Catalogar todas las Tools, Resources y Prompts del servidor MCP, documentando firma, parámetros y propósito de cada uno.
+> **Propósito**: Catalogar el inventario autoritativo y completo de todas las 72 Tools, 18 Resources y 14 Prompts expuestos por el servidor FastMCP en sus 8 dominios.
 
 ---
 
 ## Índice
 
 1. [Visión General](#1-visión-general)
-2. [Tools — Dominio VM](#2-tools--dominio-vm)
-3. [Tools — Dominio LXC](#3-tools--dominio-lxc)
-4. [Tools — Dominio Cluster](#4-tools--dominio-cluster)
-5. [Tools — Dominio Nodes](#5-tools--dominio-nodes)
-6. [Tools — Dominio Storage](#6-tools--dominio-storage)
-7. [Tools — Dominio Tasks](#7-tools--dominio-tasks)
-8. [Resources](#8-resources)
-9. [Prompts](#9-prompts)
-10. [Documentos Relacionados](#10-documentos-relacionados)
+2. [Tools — Dominio QEMU Virtual Machine (`vm`)](#2-tools--dominio-qemu-virtual-machine-vm)
+3. [Tools — Dominio LXC Container (`lxc`)](#3-tools--dominio-lxc-container-lxc)
+4. [Tools — Dominio Cluster (`cluster`)](#4-tools--dominio-cluster-cluster)
+5. [Tools — Dominio Nodes (`nodes`)](#5-tools--dominio-nodes-nodes)
+6. [Tools — Dominio Storage (`storage`)](#6-tools--dominio-storage-storage)
+7. [Tools — Dominio Tasks (`tasks`)](#7-tools--dominio-tasks-tasks)
+8. [Tools — Dominio Workflows (`workflows`)](#8-tools--dominio-workflows-workflows)
+9. [Tools — Dominio Security (`security`)](#9-tools--dominio-security-security)
+10. [Resources (18 Resources)](#10-resources-18-resources)
+11. [Prompts (14 Prompts)](#11-prompts-14-prompts)
+12. [Documentos Relacionados](#12-documentos-relacionados)
 
 ---
 
 ## 1. Visión General
 
-El servidor MCP expone tres tipos de componentes:
+El servidor FastMCP expone tres categorías de primitivas MCP:
 
-| Componente | Propósito | Ejemplo |
-|---|---|---|
-| **Tools** | Acciones que el LLM puede ejecutar | `create_vm`, `stop_vm` |
-| **Resources** | Datos contextuales que el LLM puede leer | `cluster://health` |
-| **Prompts** | Plantillas de mensajes reutilizables | `migrate-vm` |
-
-### Convenciones
-
-- **Naming**: `snake_case`, semántico, prefijo del dominio cuando hay ambigüedad (`list_vms`, `cluster_health`).
-- **Parámetros**: Usar modelos Pydantic como input. Campos con valores por defecto son opcionales.
-- **Retorno**: Siempre `OperationResult` (o `list[Model]` para consultas de solo lectura).
-- **Permisos**: Ver [07-security-audit.md](07-security-audit.md).
+| Componente | Total | Propósito | Ejemplo |
+|---|---|---|---|
+| **Tools** | 72 | Acciones de lectura, escritura y administración ejecutable | `create_vm`, `run_provisioning_workflow` |
+| **Resources** | 18 | Puntos de datos contextuales que el LLM puede leer | `cluster://health`, `vm://{node}/{vmid}/status` |
+| **Prompts** | 14 | Plantillas de mensajes e instructivos guidos reutilizables | `provision_vm`, `security_audit` |
 
 ---
 
-## 2. Tools — Dominio VM
+## 2. Tools — Dominio QEMU Virtual Machine (`vm`)
 
-### Ciclo de Vida
+Catálogo de 28 herramientas para gestión completa de máquinas virtuales QEMU:
 
 | Tool | Parámetros | Permiso | Confirmación | Descripción |
 |---|---|---|---|---|
-| `create_vm` | `VmCreateParams` | OPERATOR | No | Crear VM desde configuración |
-| `clone_vm` | `node, vmid, newid, target, name, full` | OPERATOR | No | Clonar VM existente |
-| `delete_vm` | `node, vmid, confirm, purge` | ADMIN | Sí | Eliminar VM permanentemente |
-| `start_vm` | `node, vmid` | OPERATOR | No | Iniciar VM |
-| `stop_vm` | `node, vmid, confirm` | OPERATOR | Sí | Forzar detención |
-| `shutdown_vm` | `node, vmid, timeout, confirm` | OPERATOR | Sí | Apagado graceful |
-| `reboot_vm` | `node, vmid, timeout, confirm` | OPERATOR | Sí | Reiniciar VM |
-| `pause_vm` | `node, vmid` | OPERATOR | No | Pausar VM (suspend-to-RAM) |
+| `list_vms` | `node` | READ_ONLY | No | Listar VMs en el cluster o nodo |
+| `vm_status` | `node, vmid` | READ_ONLY | No | Obtener estado de ejecución |
+| `vm_config` | `node, vmid, current` | READ_ONLY | No | Consultar configuración |
+| `create_vm` | `VmCreateParams` | OPERATOR | No | Crear una nueva VM |
+| `clone_vm` | `node, vmid, newid, target, name, full` | OPERATOR | No | Clonar VM o plantilla |
+| `delete_vm` | `node, vmid, confirm, purge` | ADMIN | **Sí** | Eliminar VM y sus discos |
+| `start_vm` | `node, vmid` | OPERATOR | No | Iniciar encendido de la VM |
+| `stop_vm` | `node, vmid, confirm` | OPERATOR | **Sí** | Detención forzada |
+| `shutdown_vm` | `node, vmid, timeout, confirm` | OPERATOR | **Sí** | Apagado ACPI graceful |
+| `reboot_vm` | `node, vmid, timeout, confirm` | OPERATOR | **Sí** | Reiniciar sistema operativo |
+| `pause_vm` | `node, vmid` | OPERATOR | No | Pausar ejecución en RAM |
 | `resume_vm` | `node, vmid` | OPERATOR | No | Reanudar VM pausada |
-| `suspend_vm` | `node, vmid` | OPERATOR | No | Suspender VM |
-| `migrate_vm` | `node, vmid, target, online, confirm` | ADMIN | Sí | Migrar a otro nodo |
-| `template_vm` | `node, vmid` | OPERATOR | No | Convertir VM a template |
-
-### Hardware
-
-| Tool | Parámetros | Permiso | Confirmación | Descripción |
-|---|---|---|---|---|
-| `vm_status` | `node, vmid` | READ_ONLY | No | Estado actual |
-| `vm_config` | `node, vmid, current` | READ_ONLY | No | Configuración actual |
-| `update_cpu_vm` | `node, vmid, cores, sockets, type, numa` | OPERATOR | No | Cambiar CPU |
-| `update_memory_vm` | `node, vmid, memory` | OPERATOR | No | Cambiar RAM |
-| `resize_vm` | `node, vmid, disk, size` | OPERATOR | No | Redimensionar disco |
-| `add_disk_vm` | `node, vmid, AddDiskParams` | OPERATOR | No | Agregar disco |
-| `remove_disk_vm` | `node, vmid, disk, confirm` | ADMIN | Sí | Remover disco |
-| `move_disk_vm` | `node, vmid, disk, storage` | OPERATOR | No | Mover disco a otro storage |
-| `list_snapshots_vm` | `node, vmid` | READ_ONLY | No | Listar snapshots |
+| `suspend_vm` | `node, vmid` | OPERATOR | No | Suspender estado a disco |
+| `template_vm` | `node, vmid` | OPERATOR | No | Convertir VM a plantilla |
+| `update_cpu_vm` | `node, vmid, cores, sockets, type, numa` | OPERATOR | No | Ajustar vCPUs y topología |
+| `update_memory_vm` | `node, vmid, memory` | OPERATOR | No | Ajustar memoria RAM |
+| `resize_vm` | `node, vmid, disk, size` | OPERATOR | No | Incrementar tamaño de disco |
+| `add_disk_vm` | `node, vmid, AddDiskParams` | OPERATOR | No | Adjuntar nuevo disco |
+| `remove_disk_vm` | `node, vmid, disk, confirm` | ADMIN | **Sí** | Eliminar disco virtual |
+| `move_disk_vm` | `node, vmid, disk, storage` | OPERATOR | No | Mover disco a otro storage pool |
+| `update_network_vm` | `node, vmid, network_id, model, bridge, ...` | OPERATOR | No | Reconfigurar interfaz de red |
+| `configure_cloudinit_vm` | `CloudInitConfig` | OPERATOR | No | Configurar datos Cloud-Init |
+| `regenerate_cloudinit_vm` | `node, vmid` | OPERATOR | No | Regenerar ISO Cloud-Init |
+| `list_snapshots_vm` | `node, vmid` | READ_ONLY | No | Listar árbol de snapshots |
 | `create_snapshot_vm` | `node, vmid, name, description` | OPERATOR | No | Crear snapshot |
-| `rollback_snapshot_vm` | `node, vmid, snapname, confirm` | ADMIN | Sí | Revertir a snapshot |
-| `delete_snapshot_vm` | `node, vmid, snapname, confirm` | ADMIN | Sí | Eliminar snapshot |
-
-### Cloud-Init
-
-| Tool | Parámetros | Permiso | Confirmación | Descripción |
-|---|---|---|---|---|
-| `configure_cloudinit_vm` | `CloudInitConfig` | OPERATOR | No | Configurar cloud-init |
-| `regenerate_cloudinit_vm` | `node, vmid` | OPERATOR | No | Regenerar cloud-init |
-
-### Red / Periféricos / Extras
-
-| Tool | Parámetros | Permiso | Confirmación | Descripción |
-|---|---|---|---|---|
-| `update_network_vm` | `node, vmid, network_id, model, bridge, ...` | OPERATOR | No | Configurar NIC |
-| `set_vm_option` | `node, vmid, option, value` | OPERATOR | No | Opción genérica |
+| `rollback_snapshot_vm` | `node, vmid, snapname, confirm` | ADMIN | **Sí** | Revertir estado a snapshot |
+| `delete_snapshot_vm` | `node, vmid, snapname, confirm` | ADMIN | **Sí** | Eliminar snapshot |
+| `migrate_vm` | `node, vmid, target, online, confirm` | ADMIN | **Sí** | Migrar VM a otro nodo |
 
 ---
 
-## 3. Tools — Dominio LXC
+## 3. Tools — Dominio LXC Container (`lxc`)
 
-### Ciclo de Vida
+Catálogo de 28 herramientas para contenedores LXC:
 
 | Tool | Parámetros | Permiso | Confirmación | Descripción |
 |---|---|---|---|---|
-| `create_container` | `LxcCreateParams` | OPERATOR | No | Crear contenedor |
+| `list_containers` | `node` | READ_ONLY | No | Listar contenedores LXC |
+| `container_status` | `node, vmid` | READ_ONLY | No | Obtener estado de runtime |
+| `container_config` | `node, vmid, current` | READ_ONLY | No | Obtener configuración |
+| `create_container` | `LxcCreateParams` | OPERATOR | No | Crear contenedor LXC |
 | `clone_container` | `node, vmid, newid, target, full` | OPERATOR | No | Clonar contenedor |
-| `delete_container` | `node, vmid, confirm, purge` | ADMIN | Sí | Eliminar permanentemente |
+| `delete_container` | `node, vmid, confirm, purge` | ADMIN | **Sí** | Eliminar contenedor |
 | `start_container` | `node, vmid` | OPERATOR | No | Iniciar contenedor |
-| `stop_container` | `node, vmid, confirm` | OPERATOR | Sí | Detener contenedor |
-| `shutdown_container` | `node, vmid, timeout, confirm` | OPERATOR | Sí | Apagado graceful |
-| `restart_container` | `node, vmid, timeout, confirm` | OPERATOR | Sí | Reiniciar contenedor |
-| `template_container` | `node, vmid` | OPERATOR | No | Convertir a template |
-| `migrate_container` | — | — | — | Futura implementación |
-
-### Configuración
-
-| Tool | Parámetros | Permiso | Confirmación | Descripción |
-|---|---|---|---|---|
-| `container_status` | `node, vmid` | READ_ONLY | No | Estado actual |
-| `container_config` | `node, vmid, current` | READ_ONLY | No | Configuración actual |
+| `stop_container` | `node, vmid, confirm` | OPERATOR | **Sí** | Detención forzada |
+| `shutdown_container` | `node, vmid, timeout, confirm` | OPERATOR | **Sí** | Apagado graceful |
+| `restart_container` | `node, vmid, timeout, confirm` | OPERATOR | **Sí** | Reiniciar contenedor |
+| `template_container` | `node, vmid` | OPERATOR | No | Convertir a plantilla |
 | `update_hostname_lxc` | `node, vmid, hostname` | OPERATOR | No | Cambiar hostname |
-| `update_dns_lxc` | `node, vmid, searchdomain, nameserver` | OPERATOR | No | Configurar DNS |
-| `set_container_password` | `node, vmid, password` | OPERATOR | No | Contraseña del root |
+| `update_dns_lxc` | `node, vmid, searchdomain, nameserver` | OPERATOR | No | Cambiar DNS |
+| `set_container_password` | `node, vmid, password` | OPERATOR | No | Cambiar clave root |
 | `inject_ssh_key_lxc` | `node, vmid, ssh_public_key` | OPERATOR | No | Inyectar clave SSH |
 | `resize_rootfs_lxc` | `node, vmid, size` | OPERATOR | No | Redimensionar rootfs |
-| `update_memory_lxc` | `node, vmid, memory, swap` | OPERATOR | No | Cambiar RAM |
+| `update_memory_lxc` | `node, vmid, memory, swap` | OPERATOR | No | Cambiar RAM y Swap |
 | `update_cpu_lxc` | `node, vmid, cores, units, cpulimit` | OPERATOR | No | Cambiar CPU |
-
-### Storage / Features / Snapshots
-
-| Tool | Parámetros | Permiso | Confirmación | Descripción |
-|---|---|---|---|---|
-| `list_mount_points` | `node, vmid` | READ_ONLY | No | Puntos de montaje |
-| `add_bind_mount` | `node, vmid, host_path, mp, acl, ...` | OPERATOR | No | Bind mount |
-| `remove_bind_mount` | `node, vmid, mp, confirm` | ADMIN | Sí | Remover bind mount |
-| `enable_nesting_lxc` | `node, vmid` | OPERATOR | No | Habilitar nesting |
+| `list_mount_points` | `node, vmid` | READ_ONLY | No | Listar puntos de montaje |
+| `add_bind_mount` | `node, vmid, host_path, mp, acl, ...` | OPERATOR | No | Agregar bind mount |
+| `remove_bind_mount` | `node, vmid, mp, confirm` | ADMIN | **Sí** | Remover bind mount |
+| `enable_nesting_lxc` | `node, vmid` | OPERATOR | No | Habilitar nesting (Docker) |
 | `enable_keyctl_lxc` | `node, vmid` | OPERATOR | No | Habilitar keyctl |
 | `enable_fuse_lxc` | `node, vmid` | OPERATOR | No | Habilitar FUSE |
 | `list_snapshots_lxc` | `node, vmid` | READ_ONLY | No | Listar snapshots |
 | `create_snapshot_lxc` | `node, vmid, name, description` | OPERATOR | No | Crear snapshot |
-| `rollback_snapshot_lxc` | `node, vmid, snapname, confirm` | ADMIN | Sí | Revertir snapshot |
-| `delete_snapshot_lxc` | `node, vmid, snapname, confirm` | ADMIN | Sí | Eliminar snapshot |
+| `rollback_snapshot_lxc` | `node, vmid, snapname, confirm` | ADMIN | **Sí** | Revertir snapshot |
+| `delete_snapshot_lxc` | `node, vmid, snapname, confirm` | ADMIN | **Sí** | Eliminar snapshot |
 
 ---
 
-## 4. Tools — Dominio Cluster
+## 4. Tools — Dominio Cluster (`cluster`)
 
 | Tool | Parámetros | Permiso | Confirmación | Descripción |
 |---|---|---|---|---|
-| `cluster_health` | — | READ_ONLY | No | Salud del cluster |
-| `cluster_resources` | `type` | READ_ONLY | No | Recursos agregados |
+| `cluster_health` | — | READ_ONLY | No | Evaluación de salud y quorum del cluster |
+| `cluster_resources` | `type` | READ_ONLY | No | Resumen agregado de recursos virtuales |
 
 ---
 
-## 5. Tools — Dominio Nodes
+## 5. Tools — Dominio Nodes (`nodes`)
 
 | Tool | Parámetros | Permiso | Confirmación | Descripción |
 |---|---|---|---|---|
-| `list_nodes` | — | READ_ONLY | No | Lista de nodos |
-| `node_status` | `node` | READ_ONLY | No | Estado detallado |
+| `list_nodes` | — | READ_ONLY | No | Listar miembros del cluster |
+| `node_status` | `node` | READ_ONLY | No | Métricas de CPU, RAM, uptime del nodo |
 
 ---
 
-## 6. Tools — Dominio Storage
+## 6. Tools — Dominio Storage (`storage`)
 
 | Tool | Parámetros | Permiso | Confirmación | Descripción |
 |---|---|---|---|---|
-| `list_storage` | — | READ_ONLY | No | Pools de almacenamiento |
-| `storage_content` | `storage, node, type, content_type` | READ_ONLY | No | Contenido de un pool |
-| `storage_status` | `storage, node` | READ_ONLY | No | Estado y uso |
+| `list_storage` | — | READ_ONLY | No | Listar pools de almacenamiento |
+| `storage_content` | `storage, node, type, content_type` | READ_ONLY | No | Consultar volumenes e imágenes |
+| `storage_status` | `storage, node` | READ_ONLY | No | Estado de capacidad y espacio usado |
 
 ---
 
-## 7. Tools — Dominio Tasks
+## 7. Tools — Dominio Tasks (`tasks`)
 
 | Tool | Parámetros | Permiso | Confirmación | Descripción |
 |---|---|---|---|---|
-| `recent_tasks` | `node, limit, status, type, user` | READ_ONLY | No | Tareas recientes |
-| `task_status` | `node, upid` | READ_ONLY | No | Estado de una tarea |
+| `recent_tasks` | `node, limit, status, type, user` | READ_ONLY | No | Consultar historial de tareas |
+| `task_status` | `node, upid` | READ_ONLY | No | Estado de tarea por UPID |
 
 ---
 
-## 7b. Tools — Dominio Security
+## 8. Tools — Dominio Workflows (`workflows`)
 
 | Tool | Parámetros | Permiso | Confirmación | Descripción |
 |---|---|---|---|---|
-| `check_client_ip` | `ip_address` | READ_ONLY | No | Evaluar IP contra whitelist CIDR |
-| `audit_security_rules` | — | READ_ONLY | No | Reglas de seguridad y estado de auditoría |
-| `get_security_summary` | — | READ_ONLY | No | Resumen de política de seguridad |
+| `run_provisioning_workflow` | `ProvisioningParams` | OPERATOR | No | Provisionamiento multi-paso VM/LXC con rollback automático |
+| `run_bulk_operation` | `BulkOpParams` | OPERATOR | Si (acción `stop`) | Acciones en lote filtradas por tags o IDs |
+| `run_backup_flow` | `BackupFlowParams` | OPERATOR | No | Flujo de backup completo (pre-check, pre-snap, vzdump, cleanup) |
+| `run_cluster_check` | `ClusterCheckParams` | READ_ONLY | No | Chequeo integral de capacidad y tareas del cluster |
 
 ---
 
-## 8. Resources
+## 9. Tools — Dominio Security (`security`)
 
-Los Resources MCP proporcionan datos contextuales que el LLM puede leer automáticamente.
-
-### Security
-
-| URI | Descripción | Permiso | Data Source |
-|---|---|---|---|
-| `security://status` | Estado runtime de seguridad | READ_ONLY | `SecurityPolicyEngine.get_audit_status()` |
-| `security://policy` | Configuración de política activa | READ_ONLY | `SecurityPolicyEngine.config` |
-| `security://audit_summary` | Estadísticas de auditoría | READ_ONLY | `SecurityPolicyEngine.get_audit_status()` |
-
-### Cluster
-
-| URI | Descripción | Permiso | Data Source |
-|---|---|---|---|
-| `cluster://summary` | Resumen del cluster | READ_ONLY | `ClusterService.get_status()` |
-| `cluster://health` | Salud del cluster | READ_ONLY | `ClusterService.get_health()` |
-| `cluster://nodes` | Lista de nodos y estado | READ_ONLY | `NodesService.list_nodes()` |
-| `cluster://vms` | Todas las VMs del cluster | READ_ONLY | `ClusterService.get_resources(type="vm")` |
-| `cluster://containers` | Todos los CT del cluster | READ_ONLY | `ClusterService.get_resources(type="lxc")` |
-| `cluster://storage` | Pools de almacenamiento | READ_ONLY | `StorageService.list_storage()` |
-| `cluster://tasks` | Tareas recientes | READ_ONLY | `TasksService.get_tasks()` |
-
-### Node
-
-| URI | Descripción | Permiso | Data Source |
-|---|---|---|---|
-| `node://{node}/status` | Estado de nodo específico | READ_ONLY | `NodesService.get_status(node)` |
-| `node://{node}/storage` | Storage de un nodo | READ_ONLY | `NodesService.get_storage(node)` |
-
-### Storage
-
-| URI | Descripción | Permiso | Data Source |
-|---|---|---|---|
-| `storage://{node}/summary` | Resumen de storage del nodo | READ_ONLY | Compuesto |
-
-### VM
-
-| URI | Descripción | Permiso | Data Source |
-|---|---|---|---|
-| `vm://{node}/{vmid}/status` | Estado de una VM | READ_ONLY | `VmService.get_status()` |
-| `vm://{node}/{vmid}/config` | Config de una VM | READ_ONLY | `VmService.get_config()` |
-
-### Container
-
-| URI | Descripción | Permiso | Data Source |
-|---|---|---|---|
-| `container://{node}/{vmid}/status` | Estado de un CT | READ_ONLY | `LxcService.get_status()` |
-| `container://{node}/{vmid}/config` | Config de un CT | READ_ONLY | `LxcService.get_config()` |
-
+| Tool | Parámetros | Permiso | Confirmación | Descripción |
+|---|---|---|---|---|
+| `check_client_ip` | `ip_address` | READ_ONLY | No | Probar IP contra la lista blanca CIDR |
+| `audit_security_rules` | — | READ_ONLY | No | Consultar reglas activas de seguridad |
+| `get_security_summary` | — | READ_ONLY | No | Resumen de métricas de seguridad y auditoría |
 
 ---
 
-## 9. Prompts
+## 10. Resources (18 Resources)
 
-Los Prompts MCP son plantillas de mensajes que guían al LLM en tareas específicas.
+| URI Resource | Dominio | Permiso | Fuente de Datos |
+|---|---|---|---|
+| `cluster://summary` | Cluster | READ_ONLY | `ClusterService.get_status()` |
+| `cluster://health` | Cluster | READ_ONLY | `ClusterService.get_health()` |
+| `node://{node}/status` | Nodes | READ_ONLY | `NodesService.get_status(node)` |
+| `node://{node}/storage` | Nodes | READ_ONLY | `NodesService.get_storage(node)` |
+| `storage://{node}/summary` | Storage | READ_ONLY | `StorageService.get_status(node)` |
+| `vm://{node}/{vmid}/status` | VM | READ_ONLY | `VmService.get_status(node, vmid)` |
+| `vm://{node}/{vmid}/config` | VM | READ_ONLY | `VmService.get_config(node, vmid)` |
+| `vm://{node}/{vmid}/snapshots` | VM | READ_ONLY | `VmService.list_snapshots(node, vmid)` |
+| `lxc://{node}/{vmid}/status` | LXC | READ_ONLY | `LxcService.get_status(node, vmid)` |
+| `lxc://{node}/{vmid}/config` | LXC | READ_ONLY | `LxcService.get_config(node, vmid)` |
+| `lxc://{node}/{vmid}/snapshots` | LXC | READ_ONLY | `LxcService.list_snapshots(node, vmid)` |
+| `container://{node}/{vmid}/status` | LXC | READ_ONLY | Alias de `lxc://.../status` |
+| `container://{node}/{vmid}/config` | LXC | READ_ONLY | Alias de `lxc://.../config` |
+| `container://{node}/{vmid}/snapshots` | LXC | READ_ONLY | Alias de `lxc://.../snapshots` |
+| `task://{node}/{upid}/log` | Tasks | READ_ONLY | `TasksService.get_task_log(node, upid)` |
+| `security://status` | Security | READ_ONLY | `SecurityPolicyEngine.get_audit_status()` |
+| `security://policy` | Security | READ_ONLY | `SecurityPolicyEngine.config` |
+| `security://audit_summary` | Security | READ_ONLY | `SecurityPolicyEngine.get_audit_summary()` |
 
-| Prompt | Descripción | Template |
+---
+
+## 11. Prompts (14 Prompts)
+
+| Prompt Name | Dominio | Descripción |
 |---|---|---|
-| `migrate-vm` | Guía paso a paso para migrar una VM | Instrucciones de migración |
-| `backup-strategy` | Guía para crear una estrategia de backups | Mejores prácticas |
-| `new-vm-checklist` | Checklist pre-creación de VM | Requisitos mínimos |
-| `troubleshoot-vm` | Diagnóstico de problemas de VM | Pasos de troubleshooting |
-
-### migrate-vm
-
-```
-Guía para migrar VM "{vmid}" al nodo "{target_node}":
-
-1. Verificar que el nodo destino tiene recursos disponibles
-2. Verificar que ambos nodos están online
-3. Si la VM está encendida, usar migración online
-4. Monitorear el progreso con task_status
-5. Verificar que la VM responde en el nodo destino
-
-Riesgos: La migración online requiere CPU compatibles.
-```
-
-### backup-strategy
-
-```
-Crear una estrategia de backups:
-
-1. Identificar VMs/CTs críticos
-2. Elegir storage para backups (idealmente remoto: PBS/NFS)
-3. Configurar schedule (diario, semanal, retención)
-4. Verificar primer backup manualmente
-5. Monitorear backups fallidos
-```
-
-### new-vm-checklist
-
-```
-Checklist pre-creación de VM:
-
-1. ¿En qué nodo? Verificar recursos disponibles
-2. ¿Qué storage para el disco? Verificar espacio
-3. ¿ISO o template? Verificar disponibilidad
-4. ¿Red? Verificar bridge disponible y VLAN si aplica
-5. ¿Cloud-init? Preparar datos de configuración
-6. ¿Tipo de disco? SCSI, VirtIO, SATA
-7. ¿BIOS? SeaBIOS, OVMF (UEFI)
-```
-
-### troubleshoot-vm
-
-```
-Diagnóstico de VM "{vmid}":
-
-1. Verificar estado de la VM: ¿running?
-2. Verificar el nodo: ¿online? ¿recursos?
-3. Verificar tareas recientes: ¿alguna falló?
-4. Verificar logs si hay problemas recurrentes
-5. Verificar conectividad de red
-6. Verificar uso de recursos (CPU, RAM, disk I/O)
-```
+| `provision_vm` | VM | Guía interactiva de asignación de hardware y creación de VM |
+| `vm_snapshot_workflow` | VM | Guía paso a paso para snapshots y rollback de VM |
+| `cloudinit_config` | VM | Instructivo para inyección de usuarios y red con Cloud-Init |
+| `provision_container` | LXC | Checklist de creación de contenedores LXC |
+| `lxc_troubleshooting` | LXC | Guía de diagnóstico para contenedores con fallos |
+| `lxc_snapshot_workflow` | LXC | Instructivo para snapshots de contenedores |
+| `cluster_diagnostics` | Cluster | Diagnóstico integral de quorum y nodos |
+| `node_diagnostics` | Nodes | Análisis de saturación de recursos en hosts |
+| `storage_inspection` | Storage | Inspección de espacio y limpieza de volumenes |
+| `task_troubleshooting` | Tasks | Análisis de logs de tareas Proxmox fallidas (UPID) |
+| `workflow_selection` | Workflows | Árbol de decisión para seleccionar flujos de automatización |
+| `guided_provisioning` | Workflows | Asistente de despliegue multi-capa |
+| `security_audit` | Security | Auditoría de reglas RBAC, IPs y logs de auditoría |
+| `ip_permission_check` | Security | Verificación de permisos por dirección IP |
 
 ---
 
-## 10. Documentos Relacionados
+## 12. Documentos Relacionados
 
 | Documento | Descripción |
 |---|---|
-| [`01-architecture.md`](01-architecture.md) | Arquitectura general |
-| [`04-vm-domain.md`](04-vm-domain.md) | Dominio VM: tools en detalle |
-| [`05-lxc-domain.md`](05-lxc-domain.md) | Dominio LXC: tools en detalle |
-| [`06-support-domains.md`](06-support-domains.md) | Cluster, Nodes, Storage, Tasks |
-| [`07-security-audit.md`](07-security-audit.md) | Permisos y confirmación |
+| [`01-architecture.md`](01-architecture.md) | Arquitectura general del servidor |
+| [`07-security-audit.md`](07-security-audit.md) | Detalles de seguridad y permisos |
+| [`09-workflows.md`](09-workflows.md) | Documentación de automatizaciones complejas |
