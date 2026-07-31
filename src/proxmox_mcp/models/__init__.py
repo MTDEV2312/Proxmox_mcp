@@ -29,8 +29,20 @@ from proxmox_mcp.models.lxc import (
     LxcSnapshotParams,
     LxcStatus,
 )
-from proxmox_mcp.models.nodes import NodeInfo, NodeNetwork, NodeStatus
-from proxmox_mcp.models.security import AuditEntry, OperationType, PermissionLevel
+from proxmox_mcp.models.security import (
+    AuditEntry,
+    AuditFilterParams,
+    AuditSummary,
+    IpFilterRule,
+    IpWhitelistConfig,
+    OperationType,
+    PermissionLevel,
+    RedactionConfig,
+    ScrubConfig,
+    SecurityAuditStatus,
+    SecurityConfig,
+    SecurityPolicyConfig,
+)
 from proxmox_mcp.models.shared import (
     NodeReference,
     OperationResult,
@@ -70,6 +82,8 @@ from proxmox_mcp.models.workflows import (
 
 __all__ = [
     "AuditEntry",
+    "AuditFilterParams",
+    "AuditSummary",
     "BackupFlowParams",
     "BulkOpParams",
     "CloudInitConfig",
@@ -79,6 +93,8 @@ __all__ = [
     "ClusterHealthSummary",
     "ClusterResource",
     "ClusterStatus",
+    "IpFilterRule",
+    "IpWhitelistConfig",
     "LxcCloneParams",
     "LxcConfig",
     "LxcCreateParams",
@@ -102,6 +118,11 @@ __all__ = [
     "PaginationParams",
     "PermissionLevel",
     "ProvisioningParams",
+    "RedactionConfig",
+    "ScrubConfig",
+    "SecurityAuditStatus",
+    "SecurityConfig",
+    "SecurityPolicyConfig",
     "SSHKeyModel",
     "SnapshotCreateParams",
     "StepResult",

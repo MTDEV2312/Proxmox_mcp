@@ -174,9 +174,27 @@ El servidor MCP expone tres tipos de componentes:
 
 ---
 
+## 7b. Tools — Dominio Security
+
+| Tool | Parámetros | Permiso | Confirmación | Descripción |
+|---|---|---|---|---|
+| `check_client_ip` | `ip_address` | READ_ONLY | No | Evaluar IP contra whitelist CIDR |
+| `audit_security_rules` | — | READ_ONLY | No | Reglas de seguridad y estado de auditoría |
+| `get_security_summary` | — | READ_ONLY | No | Resumen de política de seguridad |
+
+---
+
 ## 8. Resources
 
 Los Resources MCP proporcionan datos contextuales que el LLM puede leer automáticamente.
+
+### Security
+
+| URI | Descripción | Permiso | Data Source |
+|---|---|---|---|
+| `security://status` | Estado runtime de seguridad | READ_ONLY | `SecurityPolicyEngine.get_audit_status()` |
+| `security://policy` | Configuración de política activa | READ_ONLY | `SecurityPolicyEngine.config` |
+| `security://audit_summary` | Estadísticas de auditoría | READ_ONLY | `SecurityPolicyEngine.get_audit_status()` |
 
 ### Cluster
 
@@ -216,6 +234,7 @@ Los Resources MCP proporcionan datos contextuales que el LLM puede leer automát
 |---|---|---|---|
 | `container://{node}/{vmid}/status` | Estado de un CT | READ_ONLY | `LxcService.get_status()` |
 | `container://{node}/{vmid}/config` | Config de un CT | READ_ONLY | `LxcService.get_config()` |
+
 
 ---
 

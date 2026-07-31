@@ -13,6 +13,7 @@ from proxmox_mcp.infrastructure.exceptions import (
     ConfirmationRequiredError,
     PermissionDeniedError,
 )
+from proxmox_mcp.infrastructure.security_policy import SecurityPolicyEngine
 from proxmox_mcp.models.security import AuditEntry, OperationType, PermissionLevel
 
 PERMISSION_HIERARCHY: dict[PermissionLevel, int] = {
@@ -28,15 +29,19 @@ def is_permission_allowed(current: PermissionLevel, required: PermissionLevel) -
 
 
 class SecurityMiddleware:
-    """Interceptor enforcing permission verification, confirmation gating, and audit logging."""
+    """Interceptor enforcing permission verification, CIDR whitelist, confirmation gating, and audit logging."""
 
     def __init__(
         self,
         settings: Settings | None = None,
         audit_logger: AuditLogger | None = None,
+        security_policy_engine: SecurityPolicyEngine | None = None,
     ) -> None:
         self.settings = settings or Settings()
         self.audit_logger = audit_logger or AuditLogger(self.settings)
+        self.security_policy_engine = (
+            security_policy_engine or SecurityPolicyEngine(settings=self.settings)
+        )
 
     @property
     def current_permission_level(self) -> PermissionLevel:
@@ -54,6 +59,11 @@ class SecurityMiddleware:
                 f"Active permission level '{self.current_permission_level.value}' "
                 f"is insufficient for operation requiring '{required_level.value}'"
             )
+
+    def check_client_ip(self, ip_address: str | None) -> None:
+        """Evaluate client IP against CIDR whitelist policy if present."""
+        if ip_address:
+            self.security_policy_engine.evaluate_client_ip(ip_address)
 
     def check_confirmation(
         self,
@@ -76,19 +86,18 @@ class SecurityMiddleware:
         *args: Any,
         **kwargs: Any,
     ) -> Any:
-        """Wrap tool execution with permission checks, confirmation gating, and audit logging."""
+        """Wrap tool execution with permission checks, IP validation, confirmation gating, and audit logging."""
         start_time = time.perf_counter()
         task_id: str | None = None
         user_context: str | None = kwargs.get("user_context")
+        client_ip: str | None = kwargs.get("client_ip") or kwargs.get("_client_ip")
 
-        # Sanitize parameters (exclude secret values)
-        sanitized_params = {
-            k: ("[REDACTED]" if "secret" in k or "password" in k else v)
-            for k, v in kwargs.items()
-        }
+        # Recursively sanitize parameters via SecurityPolicyEngine
+        sanitized_params = self.security_policy_engine.scrub_payload(kwargs)
 
         try:
             self.check_permission(required_level)
+            self.check_client_ip(client_ip)
             self.check_confirmation(operation_type, tool_name, kwargs)
 
             if inspect.iscoroutinefunction(func):
@@ -136,3 +145,4 @@ class SecurityMiddleware:
                 )
             )
             raise
+

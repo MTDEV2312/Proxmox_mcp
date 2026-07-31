@@ -207,20 +207,21 @@
 
 ---
 
-## 8. Fase 6: Features Avanzados
+## 8. Fase 6: Features Avanzados y Hardening de Seguridad
 
-**Objetivo**: Implementar migración, backup y templates.
+**Objetivo**: Implementar migración, backup, templates y hardening de seguridad (IP CIDR whitelisting, enmascaramiento recursivo y dominio FastMCP de seguridad).
 
 ### Tareas
 
-| # | Tarea | Dependencias | Esfuerzo |
-|---|---|---|---|
-| 6.1 | VmService: migrate | 1.x | Mediano |
-| 6.2 | LxcService: migrate | 2.x | Mediano (futuro) |
-| 6.3 | Full offsite backup workflow | 5.x | Mediano |
-| 6.4 | VmService: VNC/console | 1.x | Pequeño |
-| 6.5 | LxcService: console | 2.x | Pequeño |
-| 6.6 | Firewall rules (VM/LXC) | 1.x, 2.x | Mediano |
+| # | Tarea | Dependencias | Esfuerzo | Estado |
+|---|---|---|---|---|
+| 6.1 | VmService: migrate | 1.x | Mediano | Completado |
+| 6.2 | LxcService: migrate | 2.x | Mediano (futuro) | Pendiente |
+| 6.3 | Full offsite backup workflow | 5.x | Mediano | Completado |
+| 6.4 | VmService: VNC/console | 1.x | Pequeño | Completado |
+| 6.5 | Security Policy Engine & CIDR Whitelist | 0.8, 0.9 | Mediano | Completado |
+| 6.6 | Recursive Payload Data Scrubbing & FastMCP Security Domain | 6.5 | Mediano | Completado |
+
 
 ---
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,3 +29,10 @@ class Settings(BaseSettings):
     mcp_permission_level: str = "read_only"
     mcp_audit_enabled: bool = True
     audit_log_file: str = "audit.log"
+    mcp_ip_whitelist_enabled: bool = False
+    mcp_allowed_cidrs: list[str] = Field(default_factory=lambda: ["0.0.0.0/0"])
+    mcp_sensitive_keys: list[str] = Field(
+        default_factory=lambda: ["password", "token", "secret", "ticket", "api_key"]
+    )
+    mcp_rate_limit_per_minute: int = 60
+

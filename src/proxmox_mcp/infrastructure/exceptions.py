@@ -109,3 +109,18 @@ class ConfirmationRequiredError(ProxmoxMcpError):
         endpoint: str | None = None,
     ) -> None:
         super().__init__(message=message, status_code=status_code, endpoint=endpoint)
+
+
+class IpAccessDeniedError(PermissionDeniedError):
+    """Exception raised when client IP address is not permitted by whitelist configuration."""
+
+    def __init__(
+        self,
+        message: str = "Client IP access denied by security whitelist policy",
+        status_code: int | None = 403,
+        endpoint: str | None = None,
+        ip_address: str | None = None,
+    ) -> None:
+        super().__init__(message=message, status_code=status_code, endpoint=endpoint)
+        self.ip_address = ip_address
+

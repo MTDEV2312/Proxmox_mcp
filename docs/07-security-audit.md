@@ -18,13 +18,16 @@
 
 ## 1. Visión General
 
-El proyecto implementa seguridad en tres capas:
+El proyecto implementa seguridad en cinco capas integradas:
 
 1. **Permisos**: Cada Tool requiere un nivel mínimo de permiso (READ_ONLY, OPERATOR, ADMIN).
-2. **Confirmación**: Las operaciones destructivas requieren un parámetro `confirm=true` explícito.
-3. **Auditoría**: Toda operación se registra automáticamente con timestamp, parámetros y resultado.
+2. **Filtrado CIDR / IP Whitelist**: Validación de direcciones IP de cliente contra subredes autorizadas (`ipaddress`).
+3. **Ofuscación Recursiva**: Enmascaramiento recursivo (`scrub_payload`) de campos sensibles (`password`, `token`, `secret`, `ticket`, `api_key`).
+4. **Confirmación**: Las operaciones destructivas requieren un parámetro `confirm=true` explícito.
+5. **Auditoría**: Toda operación se registra automáticamente con timestamp, parámetros saneados y resultado.
 
-Estas capas son independientes pero complementarias: un ADMIN que ejecuta `stop_vm` necesita tanto permiso OPERATOR como `confirm=true`.
+Estas capas son independientes pero complementarias: un cliente en `10.0.0.5` fuera de la lista CIDR recibe un `IpAccessDeniedError`, mientras que un usuario verificado en `192.168.1.42` ejecutando `delete_vm` requiere tanto nivel ADMIN como `confirm=true`.
+
 
 ---
 
@@ -229,6 +232,10 @@ La auditoría se integra mediante un middleware de FastMCP que intercepta todas 
 | `list_nodes` | READ_ONLY | No | READ |
 | `list_storage` | READ_ONLY | No | READ |
 | `recent_tasks` | READ_ONLY | No | READ |
+| `check_client_ip` | READ_ONLY | No | READ |
+| `audit_security_rules` | READ_ONLY | No | READ |
+| `get_security_summary` | READ_ONLY | No | READ |
+
 
 ---
 
