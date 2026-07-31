@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import ipaddress
 from datetime import UTC, datetime
 from enum import StrEnum
-import ipaddress
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
@@ -54,12 +54,15 @@ class IpWhitelistConfig(BaseModel):
         if isinstance(v, str):
             v = [v]
         if isinstance(v, list):
+            validated: list[str] = []
             for cidr in v:
                 try:
                     ipaddress.ip_network(cidr, strict=False)
+                    validated.append(str(cidr))
                 except ValueError as err:
                     raise ValueError(f"Invalid CIDR network string: '{cidr}'") from err
-        return v
+            return validated
+        return []
 
 
 class RedactionConfig(BaseModel):

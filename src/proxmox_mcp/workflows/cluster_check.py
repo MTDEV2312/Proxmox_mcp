@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from typing import Any
 from uuid import uuid4
 
 from loguru import logger
@@ -72,7 +73,7 @@ async def execute_cluster_check(
             online_nodes: list[str] = []
 
             for n in node_list:
-                node_name = n.node or n.name or "unknown"
+                node_name = n.node or "unknown"
                 is_online = (n.status == "online") or (getattr(n, "online", None) in (1, True))
                 if is_online:
                     online_nodes.append(node_name)

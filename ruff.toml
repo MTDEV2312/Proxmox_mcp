@@ -29,6 +29,7 @@ ignore = [
     "PLR2004",  # Magic value used in comparison
     "C901",     # Complexity threshold
     "PLR0912",  # Too many branches
+    "PLR0915",  # Too many statements in function definition
     "PYI034",   # __aenter__ return type
     "PYI036",   # __aexit__ argument type
     "FBT001",   # Boolean positional arg

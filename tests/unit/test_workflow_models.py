@@ -17,11 +17,11 @@ from proxmox_mcp.models.workflows import (
 
 
 def test_step_status_enum_values() -> None:
-    assert StepStatus.PENDING == "pending"
-    assert StepStatus.RUNNING == "running"
-    assert StepStatus.SUCCESS == "success"
-    assert StepStatus.FAILED == "failed"
-    assert StepStatus.ROLLED_BACK == "rolled_back"
+    assert StepStatus.PENDING.value == "pending"
+    assert StepStatus.RUNNING.value == "running"
+    assert StepStatus.SUCCESS.value == "success"
+    assert StepStatus.FAILED.value == "failed"
+    assert StepStatus.ROLLED_BACK.value == "rolled_back"
 
 
 def test_step_result_instantiation_and_validation() -> None:

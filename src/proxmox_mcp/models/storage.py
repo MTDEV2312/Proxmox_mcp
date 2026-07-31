@@ -13,7 +13,7 @@ class StorageInfo(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     storage: str = Field(description="Storage pool identifier/name")
-    type: str = Field(description="Storage type (dir, lvm, zfspool, nfs, etc.)")
+    type: str | None = Field(default=None, description="Storage type (dir, lvm, zfspool, nfs, etc.)")
     status: str | None = Field(default=None, description="Storage status (available, active, etc.)")
     content: str | list[str] | None = Field(default=None, description="Allowed content types (images, iso, vztmpl, backup, etc.)")
     total: int | None = Field(default=None, description="Total storage space in bytes")

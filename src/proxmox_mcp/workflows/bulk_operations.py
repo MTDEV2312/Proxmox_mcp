@@ -34,7 +34,7 @@ async def execute_bulk_operation(
     workflow_id = f"bulk-{params.action}-{run_id}"
 
     # Destructive check
-    if params.action in ("stop",) and not params.confirm:
+    if params.action == "stop" and not params.confirm:
         return WorkflowResult(
             workflow_id=workflow_id,
             status=StepStatus.FAILED,
@@ -53,8 +53,7 @@ async def execute_bulk_operation(
         # Explicit VMIDs provided
         node_name = params.node or "pve"
         res_type = "lxc" if params.resource_type == "lxc" else "vm"
-        for vmid in params.vmids:
-            targets.append((res_type, node_name, vmid))
+        targets.extend((res_type, node_name, vmid) for vmid in params.vmids)
     else:
         # Query cluster resources
         try:
@@ -63,11 +62,11 @@ async def execute_bulk_operation(
                 if res.vmid is None or not res.node:
                     continue
 
-                res_type = "vm" if res.type == "qemu" else ("lxc" if res.type == "lxc" else None)
-                if not res_type:
+                target_type = "vm" if res.type == "qemu" else ("lxc" if res.type == "lxc" else None)
+                if not target_type:
                     continue
 
-                if params.resource_type != "all" and params.resource_type != res_type:
+                if params.resource_type not in ("all", target_type):
                     continue
 
                 if params.node and res.node != params.node:
@@ -80,7 +79,7 @@ async def execute_bulk_operation(
                     if not any(tag.lower() in name.lower() for tag in params.tags):
                         continue
 
-                targets.append((res_type, res.node, res.vmid))
+                targets.append((target_type, res.node, res.vmid))
         except Exception as err:
             logger.error(f"Failed to query cluster resources for bulk operation: {err}")
             return WorkflowResult(
@@ -131,15 +130,15 @@ async def execute_bulk_operation(
                 res_msg = op.message
             else:
                 if params.action == "start":
-                    op = await lxcs.start_lxc(node=node, vmid=vmid)
+                    op = await lxcs.start_container(node=node, vmid=vmid)
                 elif params.action == "stop":
-                    op = await lxcs.stop_lxc(node=node, vmid=vmid, confirm=params.confirm)
+                    op = await lxcs.stop_container(node=node, vmid=vmid, confirm=params.confirm)
                 elif params.action == "shutdown":
-                    op = await lxcs.shutdown_lxc(node=node, vmid=vmid)
+                    op = await lxcs.shutdown_container(node=node, vmid=vmid)
                 elif params.action == "pause":
-                    op = await lxcs.stop_lxc(node=node, vmid=vmid, confirm=True)
+                    op = await lxcs.stop_container(node=node, vmid=vmid, confirm=True)
                 elif params.action == "resume":
-                    op = await lxcs.start_lxc(node=node, vmid=vmid)
+                    op = await lxcs.start_container(node=node, vmid=vmid)
                 else:
                     raise ValueError(f"Unsupported action: {params.action}")
                 if not op.success:

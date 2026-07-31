@@ -30,6 +30,7 @@ class StepResult(BaseModel):
     @field_validator("duration_seconds")
     @classmethod
     def validate_duration(cls, v: float) -> float:
+        """Validate duration is non-negative and round to 4 decimals."""
         if v < 0.0:
             raise ValueError("duration_seconds must be non-negative")
         return round(v, 4)
@@ -50,6 +51,7 @@ class WorkflowResult(BaseModel):
     @field_validator("total_duration_seconds")
     @classmethod
     def validate_total_duration(cls, v: float) -> float:
+        """Validate total duration is non-negative and round to 4 decimals."""
         if v < 0.0:
             raise ValueError("total_duration_seconds must be non-negative")
         return round(v, 4)
@@ -104,6 +106,7 @@ class BulkOpParams(BaseModel):
     @field_validator("tags")
     @classmethod
     def clean_tags(cls, v: list[str]) -> list[str]:
+        """Sanitize tag list by stripping whitespace and removing empty items."""
         return [t.strip() for t in v if t and t.strip()]
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from proxmox_mcp.models.workflows import (
 )
 from proxmox_mcp.services.lxc_service import LxcService
 from proxmox_mcp.services.storage_service import StorageService
+from proxmox_mcp.services.task_service import TaskService
 from proxmox_mcp.services.vm_service import VmService
 
 
@@ -25,12 +27,14 @@ async def execute_backup_flow(
     storage_service: StorageService | None = None,
     vm_service: VmService | None = None,
     lxc_service: LxcService | None = None,
+    task_service: TaskService | None = None,
 ) -> WorkflowResult:
     """Execute multi-step backup workflow: storage pre-check, pre-backup snapshot, vzdump, and cleanup."""
     start_total = time.perf_counter()
     storage_s = storage_service or StorageService()
     vms = vm_service or VmService()
     lxcs = lxc_service or LxcService()
+    task_s = task_service or TaskService(client=storage_s.client)
 
     run_id = uuid4().hex[:8]
     workflow_id = f"backup-{params.resource_type}-{params.vmid}-{run_id}"
@@ -115,9 +119,9 @@ async def execute_backup_flow(
     step_start = time.perf_counter()
     vzdump_step = StepResult(step_name="execute_vzdump", status=StepStatus.RUNNING)
     try:
-        # Call vzdump endpoint via ProxmoxClient
-        vzdump_res = await storage_s.client._post(
-            f"/nodes/{params.node}/vzdump",
+        # Call vzdump endpoint via StorageService public API
+        vzdump_res = await storage_s.create_backup(
+            node=params.node,
             vmid=params.vmid,
             storage=params.storage,
             mode=params.mode,
@@ -127,6 +131,15 @@ async def execute_backup_flow(
         upid = vzdump_res if isinstance(vzdump_res, str) else (
             vzdump_res.get("upid") if isinstance(vzdump_res, dict) else None
         )
+
+        if upid:
+            for _ in range(30):
+                t_info = await task_s.get_task_status(node=params.node, upid=upid)
+                if t_info.status == "stopped":
+                    if t_info.exitstatus and t_info.exitstatus != "OK":
+                        raise RuntimeError(f"Backup task failed with exit status: {t_info.exitstatus}")
+                    break
+                await asyncio.sleep(0.1)
 
         vzdump_step.status = StepStatus.SUCCESS
         vzdump_step.duration_seconds = time.perf_counter() - step_start
@@ -191,7 +204,7 @@ async def _cleanup_snapshot(
     vm_service: VmService,
     lxc_service: LxcService,
 ) -> bool:
-    """Helper to delete pre-backup snapshot."""
+    """Delete pre-backup snapshot."""
     try:
         if resource_type == "vm":
             res = await vm_service.delete_snapshot(node=node, vmid=vmid, snapname=snap_name, confirm=True)

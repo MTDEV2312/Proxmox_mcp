@@ -541,6 +541,25 @@ class ProxmoxClient:
             params["content"] = content_type
         return await self._get(f"/nodes/{node}/storage/{storage}/content", **params)
 
+    async def create_backup(
+        self,
+        node: str,
+        vmid: int,
+        storage: str,
+        mode: str = "snapshot",
+        compress: str = "zstd",
+        **params: Any,
+    ) -> Any:
+        """Execute a vzdump backup operation for a VM or LXC container."""
+        return await self._post(
+            f"/nodes/{node}/vzdump",
+            vmid=vmid,
+            storage=storage,
+            mode=mode,
+            compress=compress,
+            **params,
+        )
+
     # Support Domains Endpoints: Tasks
     async def list_tasks(
         self,

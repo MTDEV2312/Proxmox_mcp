@@ -71,3 +71,23 @@ class StorageService:
                 continue
             contents.append(c_model)
         return contents
+
+    async def create_backup(
+        self,
+        node: str,
+        vmid: int,
+        storage: str,
+        mode: str = "snapshot",
+        compress: str = "zstd",
+        **params: Any,
+    ) -> Any:
+        """Trigger vzdump backup operation for VM or LXC container."""
+        return await self.client.create_backup(
+            node=node,
+            vmid=vmid,
+            storage=storage,
+            mode=mode,
+            compress=compress,
+            **params,
+        )
+

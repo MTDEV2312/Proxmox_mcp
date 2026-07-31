@@ -184,6 +184,7 @@ async def test_configure_features_and_bind_mounts(mock_client: ProxmoxClient) ->
         feats = LxcFeaturesConfig(nesting=True, keyctl=True)
         feat_res = await service.configure_features("pve1", 200, feats)
         assert feat_res.success is True
+        assert feat_res.data is not None
         assert "nesting=1,keyctl=1" in feat_res.data["features"]
 
         # Add bind mount

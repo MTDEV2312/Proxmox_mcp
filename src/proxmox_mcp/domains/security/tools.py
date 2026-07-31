@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from fastmcp import FastMCP
 
@@ -23,7 +23,7 @@ def register_security_tools(
 
     @mcp.tool(
         name="check_client_ip",
-        description="Verify if a client IP address is permitted by active CIDR whitelist security policy.",
+        description="Verify whether a given client IP address is allowed by the security policy whitelist.",
     )
     async def check_client_ip(ip_address: str) -> dict[str, Any]:
         async def _action() -> dict[str, Any]:
@@ -41,11 +41,14 @@ def register_security_tools(
                     "reason": str(err),
                 }
 
-        return await sec.execute_tool(
-            "check_client_ip",
-            PermissionLevel.READ_ONLY,
-            OperationType.READ,
-            _action,
+        return cast(
+            "dict[str, Any]",
+            await sec.execute_tool(
+                "check_client_ip",
+                PermissionLevel.READ_ONLY,
+                OperationType.READ,
+                _action,
+            ),
         )
 
     @mcp.tool(
@@ -57,11 +60,14 @@ def register_security_tools(
             status = sec_engine.get_audit_status(sec.current_permission_level)
             return status.model_dump()
 
-        return await sec.execute_tool(
-            "audit_security_rules",
-            PermissionLevel.READ_ONLY,
-            OperationType.READ,
-            _action,
+        return cast(
+            "dict[str, Any]",
+            await sec.execute_tool(
+                "audit_security_rules",
+                PermissionLevel.READ_ONLY,
+                OperationType.READ,
+                _action,
+            ),
         )
 
     @mcp.tool(
@@ -75,9 +81,12 @@ def register_security_tools(
                 "status": sec_engine.get_audit_status(sec.current_permission_level).model_dump(),
             }
 
-        return await sec.execute_tool(
-            "get_security_summary",
-            PermissionLevel.READ_ONLY,
-            OperationType.READ,
-            _action,
+        return cast(
+            "dict[str, Any]",
+            await sec.execute_tool(
+                "get_security_summary",
+                PermissionLevel.READ_ONLY,
+                OperationType.READ,
+                _action,
+            ),
         )

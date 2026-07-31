@@ -104,14 +104,13 @@ class SecurityPolicyEngine:
                 else:
                     scrubbed_dict[k] = self.scrub_payload(v)
             return scrubbed_dict
-        elif isinstance(payload, list):
+        if isinstance(payload, list):
             return [self.scrub_payload(item) for item in payload]
-        elif isinstance(payload, tuple):
+        if isinstance(payload, tuple):
             return tuple(self.scrub_payload(item) for item in payload)
-        elif isinstance(payload, set):
+        if isinstance(payload, set):
             return {self.scrub_payload(item) for item in payload}
-        else:
-            return payload
+        return payload
 
     def get_audit_status(
         self,

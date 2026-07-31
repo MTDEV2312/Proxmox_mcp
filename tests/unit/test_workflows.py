@@ -210,6 +210,12 @@ async def test_backup_flow_success(mock_client: ProxmoxClient) -> None:
                 200, json={"data": "UPID:pve1:00001007:00000000:60A00000:vzdump:100:root@pam:"}
             )
         )
+        # Task status poll
+        respx.get(url__startswith="https://pve.example.com:8006/api2/json/nodes/pve1/tasks/").mock(
+            return_value=Response(
+                200, json={"data": {"status": "stopped", "exitstatus": "OK"}}
+            )
+        )
         # Delete snapshot
         respx.delete(url__startswith="https://pve.example.com:8006/api2/json/nodes/pve1/qemu/100/snapshot/").mock(
             return_value=Response(
@@ -221,7 +227,7 @@ async def test_backup_flow_success(mock_client: ProxmoxClient) -> None:
             params, storage_service=storage_svc, vm_service=vm_svc, lxc_service=lxc_svc
         )
 
-        assert wf_result.status == StepStatus.SUCCESS
+        assert wf_result.status == StepStatus.SUCCESS, f"Steps: {wf_result.steps}, Details: {wf_result.details}"
         assert len(wf_result.steps) == 4
         assert wf_result.steps[0].step_name == "storage_precheck"
         assert wf_result.steps[1].step_name == "create_pre_snapshot"
@@ -259,7 +265,7 @@ async def test_cluster_check_workflow_success(mock_client: ProxmoxClient) -> Non
         # List storage
         respx.get("https://pve.example.com:8006/api2/json/storage").mock(
             return_value=Response(
-                200, json={"data": [{"storage": "local", "status": "active", "total": 100000, "used": 50000}]}
+                200, json={"data": [{"storage": "local", "type": "dir", "status": "active", "total": 100000, "used": 50000}]}
             )
         )
         # Cluster tasks

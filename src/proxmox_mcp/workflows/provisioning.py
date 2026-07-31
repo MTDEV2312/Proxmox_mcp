@@ -7,8 +7,16 @@ from uuid import uuid4
 
 from loguru import logger
 
-from proxmox_mcp.models.lxc import LxcCloneParams, LxcCreateParams
-from proxmox_mcp.models.vm import VmCloneParams, VmCreateParams
+from proxmox_mcp.models.lxc import (
+    LxcCloneParams,
+    LxcCreateParams,
+    LxcResizeParams,
+)
+from proxmox_mcp.models.vm import (
+    VmCloneParams,
+    VmCreateParams,
+    VmResizeParams,
+)
 from proxmox_mcp.models.workflows import (
     ProvisioningParams,
     StepResult,
@@ -105,35 +113,35 @@ async def execute_provisioning_workflow(
                 res = await vms.create_vm(create_p)
                 created_vmid = params.vmid or (res.data.get("vmid") if res.data else None)
                 creation_step.details = {"action": "create_vm", "vmid": created_vmid, "result": res.message}
+        # LXC Container creation
+        elif params.template_id:
+            if not params.vmid:
+                raise ValueError("Target VMID required when cloning LXC container")
+            lxc_clone_p = LxcCloneParams(
+                node=params.node,
+                vmid=params.template_id,
+                newid=params.vmid,
+                hostname=params.name,
+                storage=params.storage,
+            )
+            res = await lxcs.clone_container(lxc_clone_p)
+            created_vmid = params.vmid
+            creation_step.details = {"action": "clone_lxc", "vmid": created_vmid, "result": res.message}
         else:
-            # LXC Container creation
-            if params.template_id:
-                if not params.vmid:
-                    raise ValueError("Target VMID required when cloning LXC container")
-                lxc_clone_p = LxcCloneParams(
-                    node=params.node,
-                    vmid=params.template_id,
-                    newid=params.vmid,
-                    hostname=params.name,
-                    storage=params.storage,
-                )
-                res = await lxcs.clone_lxc(lxc_clone_p)
-                created_vmid = params.vmid
-                creation_step.details = {"action": "clone_lxc", "vmid": created_vmid, "result": res.message}
-            else:
-                if not params.vmid:
-                    raise ValueError("Target VMID required for LXC creation")
-                lxc_create_p = LxcCreateParams(
-                    node=params.node,
-                    vmid=params.vmid,
-                    hostname=params.name,
-                    memory=params.memory,
-                    cores=params.cores,
-                    storage=params.storage or "local-lvm",
-                )
-                res = await lxcs.create_lxc(lxc_create_p)
-                created_vmid = params.vmid
-                creation_step.details = {"action": "create_lxc", "vmid": created_vmid, "result": res.message}
+            if not params.vmid:
+                raise ValueError("Target VMID required for LXC creation")
+            lxc_create_p = LxcCreateParams(
+                node=params.node,
+                vmid=params.vmid,
+                ostemplate=params.ostype or "local:vztmpl/debian-12-standard_12.2-1_amd64.tar.zst",
+                hostname=params.name,
+                memory=params.memory,
+                cores=params.cores,
+                storage=params.storage or "local-lvm",
+            )
+            res = await lxcs.create_container(lxc_create_p)
+            created_vmid = params.vmid
+            creation_step.details = {"action": "create_lxc", "vmid": created_vmid, "result": res.message}
 
         if not res.success:
             raise RuntimeError(res.message)
@@ -167,12 +175,27 @@ async def execute_provisioning_workflow(
     step_start = time.perf_counter()
     config_step = StepResult(step_name="configure_resource", status=StepStatus.RUNNING)
     try:
-        # Example post-creation config updates (disk resize / specs if specified)
+        # Post-creation config updates (disk resize / specs if specified)
         if params.disk_size and created_vmid:
+            size_str = params.disk_size if params.disk_size.startswith(("+", "-")) else f"+{params.disk_size}"
             if params.resource_type == "vm":
-                await vms.resize_disk(node=params.node, vmid=created_vmid, disk="scsi0", size=params.disk_size)
+                await vms.resize_disk(
+                    VmResizeParams(
+                        node=params.node,
+                        vmid=created_vmid,
+                        disk="scsi0",
+                        size=size_str,
+                    )
+                )
             else:
-                await lxcs.resize_disk(node=params.node, vmid=created_vmid, disk="rootfs", size=params.disk_size)
+                await lxcs.resize_disk(
+                    LxcResizeParams(
+                        node=params.node,
+                        vmid=created_vmid,
+                        disk="rootfs",
+                        size=size_str,
+                    )
+                )
 
         config_step.status = StepStatus.SUCCESS
         config_step.duration_seconds = time.perf_counter() - step_start
@@ -208,7 +231,7 @@ async def execute_provisioning_workflow(
             if params.resource_type == "vm":
                 start_res = await vms.start_vm(node=params.node, vmid=created_vmid)
             else:
-                start_res = await lxcs.start_lxc(node=params.node, vmid=created_vmid)
+                start_res = await lxcs.start_container(node=params.node, vmid=created_vmid)
 
             if not start_res.success:
                 raise RuntimeError(start_res.message)
@@ -261,8 +284,9 @@ async def _rollback_provisioning(
         if resource_type == "vm":
             await vm_service.delete_vm(node=node, vmid=vmid, purge=True, confirm=True)
         else:
-            await lxc_service.delete_lxc(node=node, vmid=vmid, confirm=True)
+            await lxc_service.delete_container(node=node, vmid=vmid, confirm=True)
         return True
     except Exception as err:
         logger.error(f"Rollback cleanup failed for {resource_type} {vmid} on node {node}: {err}")
         return False
+

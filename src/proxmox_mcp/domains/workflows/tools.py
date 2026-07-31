@@ -91,7 +91,7 @@ def register_workflow_tools(
             stop_on_error=stop_on_error,
             confirm=confirm,
         )
-        op_type = OperationType.DESTRUCTIVE if action in ("stop",) else OperationType.WRITE
+        op_type = OperationType.DESTRUCTIVE if action == "stop" else OperationType.WRITE
         perm = PermissionLevel.OPERATOR
         return await sec.execute_tool(
             "run_bulk_operation",
