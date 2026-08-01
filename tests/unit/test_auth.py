@@ -27,6 +27,8 @@ def test_api_token_header_construction() -> None:
 def test_api_token_fallback_construction() -> None:
     """Verify API token ID assembly from user and token_name."""
     settings = Settings(
+        proxmox_token_id="",
+        proxmox_token_secret="",
         proxmox_user="admin@pam",
         proxmox_token_name="cli-token",
         proxmox_token_value="secret-val",
@@ -44,6 +46,8 @@ def test_api_token_fallback_construction() -> None:
 async def test_ticket_authentication_flow() -> None:
     """Verify legacy ticket authentication and header generation."""
     settings = Settings(
+        proxmox_token_id="",
+        proxmox_token_secret="",
         proxmox_host="localhost",
         proxmox_port=8006,
         proxmox_user="root@pam",

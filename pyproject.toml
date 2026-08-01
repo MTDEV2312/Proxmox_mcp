@@ -17,6 +17,9 @@ dependencies = [
     "loguru",
 ]
 
+[project.scripts]
+proxmox-mcp = "proxmox_mcp.main:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest",

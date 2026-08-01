@@ -79,11 +79,11 @@ Configure connection and security settings via environment variables or a `.env`
 
 ```ini
 # Proxmox VE Connection Parameters
-PROXMOX_HOST=192.168.1.100:8006
-PROXMOX_USER=root@pam
-PROXMOX_PASSWORD=SuperSecretPassword123!
+PROXMOX_HOST=Your_IP:8006
+PROXMOX_USER=User@permision
+PROXMOX_PASSWORD=Password
 # Or API Token authentication (recommended):
-PROXMOX_TOKEN_ID=root@pam!mcp_token
+PROXMOX_TOKEN_ID=Your_Token_ID
 PROXMOX_TOKEN_SECRET=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 PROXMOX_VERIFY_SSL=false
 PROXMOX_TIMEOUT=30.0
@@ -101,7 +101,7 @@ MCP_ALLOWED_CLIENT_IPS=127.0.0.1/32,192.168.1.0/24
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `PROXMOX_HOST` | String | *Required* | Host address and port of Proxmox VE instance |
-| `PROXMOX_USER` | String | `root@pam` | Proxmox VE user identity |
+| `PROXMOX_USER` | String | `user@Permisions` | Proxmox VE user identity |
 | `PROXMOX_PASSWORD` | String | `""` | User password for API ticket authentication |
 | `PROXMOX_TOKEN_ID` | String | `""` | API Token ID (takes precedence if provided) |
 | `PROXMOX_TOKEN_SECRET` | String | `""` | API Token Secret key |
@@ -136,9 +136,9 @@ Add the server configuration to your `claude_desktop_config.json`:
         "proxmox-mcp"
       ],
       "env": {
-        "PROXMOX_HOST": "192.168.1.100:8006",
-        "PROXMOX_USER": "root@pam",
-        "PROXMOX_PASSWORD": "YourSecretPassword",
+        "PROXMOX_HOST": "Your_IP:8006",
+        "PROXMOX_USER": "user@permission",
+        "PROXMOX_PASSWORD": "Password",
         "PROXMOX_VERIFY_SSL": "false",
         "MCP_PERMISSION_LEVEL": "operator"
       }
@@ -163,8 +163,8 @@ Add to your project `.cursor/mcp.json` or Global MCP Settings:
         "proxmox-mcp"
       ],
       "env": {
-        "PROXMOX_HOST": "192.168.1.100:8006",
-        "PROXMOX_TOKEN_ID": "root@pam!mcp_token",
+        "PROXMOX_HOST": "Your_IP:8006",
+        "PROXMOX_TOKEN_ID": "user@permission!mcp_token",
         "PROXMOX_TOKEN_SECRET": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
         "PROXMOX_VERIFY_SSL": "false"
       }
@@ -188,9 +188,9 @@ Configure `gemini` MCP extension in settings or execution config:
       ],
       "cwd": "/opt/proxmox-mcp",
       "env": {
-        "PROXMOX_HOST": "192.168.1.100:8006",
-        "PROXMOX_USER": "root@pam",
-        "PROXMOX_PASSWORD": "YourSecretPassword"
+        "PROXMOX_HOST": "Your_IP:8006:8006",
+        "PROXMOX_USER": "user@permission",
+        "PROXMOX_PASSWORD": "Password"
       }
     }
   }

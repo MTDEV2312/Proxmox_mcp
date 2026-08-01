@@ -35,9 +35,19 @@ class ProxmoxClient:
         self.settings = settings or Settings()
         self.auth_manager = auth_manager or AuthManager(self.settings)
 
-        host = self.settings.proxmox_host or "localhost"
+        raw_host = self.settings.proxmox_host or "localhost"
         port = self.settings.proxmox_port
-        self.base_url = f"https://{host}:{port}/api2/json"
+
+        if "://" in raw_host:
+            raw_host = raw_host.split("://", 1)[1]
+
+        if ":" in raw_host:
+            host_part, port_part = raw_host.split(":", 1)
+            raw_host = host_part
+            if port_part.isdigit():
+                port = int(port_part)
+
+        self.base_url = f"https://{raw_host}:{port}/api2/json"
 
         self._client: httpx.AsyncClient | None = None
 
@@ -496,10 +506,10 @@ class ProxmoxClient:
 
     async def get_cluster_tasks(self, limit: int | None = None) -> Any:
         """Fetch cluster-wide task history."""
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        return await self._get("/cluster/tasks", **params)
+        res = await self._get("/cluster/tasks")
+        if isinstance(res, list) and limit is not None:
+            return res[:limit]
+        return res
 
     # Support Domains Endpoints: Nodes
     async def list_nodes(self) -> Any:
@@ -568,14 +578,21 @@ class ProxmoxClient:
         user: str | None = None,
     ) -> Any:
         """List task log history globally or for a node."""
-        params: dict[str, Any] = {}
-        if limit is not None:
-            params["limit"] = limit
-        if user:
-            params["userfilter"] = user
         if node:
+            params: dict[str, Any] = {}
+            if limit is not None:
+                params["limit"] = limit
+            if user:
+                params["userfilter"] = user
             return await self._get(f"/nodes/{node}/tasks", **params)
-        return await self._get("/cluster/tasks", **params)
+
+        res = await self._get("/cluster/tasks")
+        if isinstance(res, list):
+            if user:
+                res = [t for t in res if isinstance(t, dict) and t.get("user") == user]
+            if limit is not None:
+                res = res[:limit]
+        return res
 
     async def get_task_status(self, node: str, upid: str) -> Any:
         """Fetch status of an asynchronous task by UPID."""

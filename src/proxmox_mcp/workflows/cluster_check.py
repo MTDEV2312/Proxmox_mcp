@@ -109,12 +109,10 @@ async def execute_cluster_check(
                 if sp.status and sp.status.lower() != "active":
                     continue
 
-                total_b = sp.total or 0
-                used_b = sp.used or 0
-                free_b = max(0, total_b - used_b)
+                free_b = sp.avail if sp.avail is not None else max(0, (sp.total or 0) - (sp.used or 0))
                 total_free_bytes += free_b
 
-                if total_b > 0 and free_b < params.min_free_storage_bytes:
+                if (sp.total or 0) > 0 and free_b < params.min_free_storage_bytes:
                     insufficient_pools.append(
                         {
                             "storage": sp.storage,
@@ -149,7 +147,8 @@ async def execute_cluster_check(
     step_start = time.perf_counter()
     svc_step = StepResult(step_name="check_service_health", status=StepStatus.RUNNING)
     try:
-        tasks = await cluster.get_cluster_tasks(limit=10)
+        raw_tasks = await cluster.get_cluster_tasks()
+        tasks = raw_tasks[:10] if isinstance(raw_tasks, list) else []
         recent_failed = [t.upid for t in tasks if getattr(t, "status", "") == "ERROR"]
 
         svc_step.status = StepStatus.SUCCESS
