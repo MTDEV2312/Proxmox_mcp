@@ -12,18 +12,20 @@ from proxmox_mcp.models.security import AuditEntry
 
 
 class AuditLogger:
-    """Logs AuditEntry records to JSON lines file and/or stdout."""
+    """Logs AuditEntry records to JSON lines file, stderr, or stdout."""
 
     def __init__(
         self,
         settings: Settings | None = None,
         file_path: str | Path | None = None,
-        to_stdout: bool = True,
+        to_stdout: bool = False,
+        to_stderr: bool = False,
     ) -> None:
         self.settings = settings or Settings()
         self.enabled = self.settings.mcp_audit_enabled
         self.file_path = Path(file_path or self.settings.audit_log_file)
         self.to_stdout = to_stdout
+        self.to_stderr = to_stderr
 
     def log(self, entry: AuditEntry) -> None:
         """Record an audit entry to configured outputs."""
@@ -35,6 +37,10 @@ class AuditLogger:
         if self.to_stdout:
             sys.stdout.write(f"{json_line}\n")
             sys.stdout.flush()
+
+        if self.to_stderr:
+            sys.stderr.write(f"{json_line}\n")
+            sys.stderr.flush()
 
         if self.file_path:
             try:
